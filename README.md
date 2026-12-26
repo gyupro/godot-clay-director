@@ -2,6 +2,8 @@
 
 Fast clay previs in Godot 4, made for AI agents. &nbsp; **English** · [한국어](README.ko.md)
 
+> **This is not a finished project.** There are still a lot of things to be developed. What is left is in [TODO.md](TODO.md), and help is welcome.
+
 ## Why this is open
 
 Godot is easy for an AI to understand: scenes, scripts and settings are all plain text. It is also quick to work with: it starts in seconds, checks run without a window, and pictures come from the graphics card in real time.
