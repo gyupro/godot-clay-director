@@ -16,12 +16,24 @@ quiet() { grep -v '^$\|^Godot Engine\|^D3D12\|^Vulkan\|leaked at exit\|PagedAllo
 # when the kit itself does not compile Godot waits for ever: that one program is ended (not the queue in front of it, which has to give the graphics card back)
 BROKEN='Failed to load script "res://demo/cozy/kit/film.gd"'
 stop() { if command -v powershell >/dev/null; then powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"name like 'Godot%'\" | Where-Object { \$_.CommandLine -like '*kit/film.gd*film=$film *' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force }" >/dev/null 2>&1; else pkill -f "kit/film.gd.*film=$film "; fi; }
+# The line for the graphics card (CLAY_WRAP) is joined only when the film is read, its set built and its motions made: film.gd asks (<turn>.ask), draws when it is told
+# to (<turn>.go) and says when it is over. Who has the turn holds it as long as the program lives; who draws too long is ended.
+turn=""
+line() {
+  local p="$1"; while kill -0 $p 2>/dev/null && [ ! -e "$turn.ask" ]; do sleep 0.3; done; [ -e "$turn.ask" ] || return
+  $CLAY_WRAP bash -c 'kill -0 $2 2>/dev/null && : > "$1.go"; while kill -0 $2 2>/dev/null && [ ! -e "$1.over" ]; do sleep 0.3; done' line "$turn" $p; [ $? = 124 ] && stop
+}
 godot() {
-  "$@" > "$log" 2>&1 & local p=$!
+  "$@" > "$log" 2>&1 & local p=$!; [ -n "$turn" ] && { line $p >> "$log" 2>&1 & }
   while kill -0 $p 2>/dev/null; do sleep 0.5; grep -qF "$BROKEN" "$log" && { sleep 0.3; stop; break; }; done
   wait $p; local c=$?; quiet < "$log"; grep -qF "$BROKEN" "$log" && return 1; return $c
 }
-draw() { godot ${CLAY_WRAP:-} "$GODOT" --rendering-driver "${CLAY_DRIVER:-vulkan}" --position -32000,-32000 --resolution 64x64 --path . -s res://demo/cozy/kit/film.gd -- "film=$film" "$@"; }
+draw() {
+  local at=-32000,-32000 a c; for a in ${CLAY_WRAP:-}; do case "$a" in GPU_CORNER=*) at="${a#*=}" ;; esac; done
+  if [ -n "${CLAY_WRAP:-}" ] && [ "${GPU_LOCK_HELD:-0}" != 1 ]; then turn="$HERE/out/cc/$film/turn_$$"; rm -f "$turn".*; set -- "$@" "turn=$(cygpath -m "$turn" 2>/dev/null || echo "$turn")"; fi
+  godot "$GODOT" --rendering-driver "${CLAY_DRIVER:-vulkan}" --position "$at" --resolution 64x64 --path . -s res://demo/cozy/kit/film.gd -- "film=$film" "$@"; c=$?
+  [ -n "$turn" ] && { : > "$turn.over"; wait; rm -f "$turn".*; turn=""; }; return $c
+}
 case "$mode" in
   words) godot "$GODOT" --headless --path . -s res://demo/cozy/kit/film.gd -- mode=words "$@" ;;
   check) godot "$GODOT" --headless --path . -s res://demo/cozy/kit/film.gd -- "film=$film" mode=check "$@" ;;

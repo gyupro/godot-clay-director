@@ -165,34 +165,45 @@ func set_opacity(value: float) -> void:
 ## The stage's light for the smoke-like (non additive) particles and ribbons, facing the camera like effectLight() in
 ## effect-meshes.js: irradiance = ambient + sum of directional colour x (0.55 + 0.45 n.l) + point lights, x base / PI.
 ## ambient: linear colour x intensity (hemisphere light: pass its average); directionals: [{color: Color, dir: Vector3 world
-## direction TOWARD the light}], max 4; points: [{color: Color, pos: Vector3, distance: float (0 = no cutoff), decay: float}], max 4.
-## Not ported: spot lights. Without a call the particles are drawn in their own colour (ambient = PI).
+## direction TOWARD the light}]; points: [{color: Color, pos: Vector3, distance: float (0 = no cutoff), decay: float, and for a spot
+## down: Vector3 where it looks, angle and penumbra as three.js has them}]. Without a call the particles are drawn in their own colour (ambient = PI).
 func set_lighting(ambient: Color, directionals: Array = [], points: Array = []) -> void:
+	_stage_light = [ambient, directionals]
+	_light(ambient, directionals, points)
+
+
+## The scene's own lamps on top of the stage's light, at every frame they change (stage/build/lights.gd place).
+func set_lamps(directionals: Array, points: Array) -> void:
+	_light(_stage_light[0], _stage_light[1] + directionals, points)
+
+
+var _stage_light := [Color(PI, PI, PI), []]
+
+
+func _light(ambient: Color, directionals: Array, points: Array) -> void:
 	var dc := PackedVector3Array()
 	var dd := PackedVector3Array()
 	var pc := PackedVector3Array()
 	var pp := PackedVector3Array()
-	var pq := PackedVector3Array()
-	for i in mini(directionals.size(), 4):
-		var d: Dictionary = directionals[i]
+	var pq := PackedVector4Array()
+	var pd := PackedVector3Array()
+	for d: Dictionary in directionals.slice(0, 8):
 		var col: Color = d.get("color", Color.WHITE)
 		dc.append(Vector3(col.r, col.g, col.b))
 		dd.append((d.get("dir", Vector3.UP) as Vector3).normalized())
-	for i in mini(points.size(), 4):
-		var p: Dictionary = points[i]
-		var col2: Color = p.get("color", Color.WHITE)
-		pc.append(Vector3(col2.r, col2.g, col2.b))
+	for p: Dictionary in points.slice(0, 16):
+		var col: Color = p.get("color", Color.WHITE)
+		var angle := float(p.get("angle", 0.0))
+		pc.append(Vector3(col.r, col.g, col.b))
 		pp.append(p.get("pos", Vector3.ZERO))
-		pq.append(Vector3(float(p.get("distance", 0.0)), float(p.get("decay", 2.0)), 0.0))
+		pq.append(Vector4(float(p.get("distance", 0.0)), float(p.get("decay", 2.0)), cos(angle) if p.has("down") else -2.0, cos(angle * (1.0 - float(p.get("penumbra", 0.0))))))
+		pd.append(p.get("down", Vector3.DOWN))
 	var nd := dc.size()
 	var np := pc.size()
-	while dc.size() < 4:
-		dc.append(Vector3.ZERO)
-		dd.append(Vector3.UP)
-	while pc.size() < 4:
-		pc.append(Vector3.ZERO)
-		pp.append(Vector3.ZERO)
-		pq.append(Vector3.ZERO)
+	dc.resize(8)
+	dd.resize(8)
+	for a: Variant in [pc, pp, pq, pd]:
+		a.resize(16)
 	for m: ShaderMaterial in [_pmat, _rmat]:
 		m.set_shader_parameter("ambient_irradiance", Vector3(ambient.r, ambient.g, ambient.b))
 		m.set_shader_parameter("dir_count", nd)
@@ -202,6 +213,7 @@ func set_lighting(ambient: Color, directionals: Array = [], points: Array = []) 
 		m.set_shader_parameter("point_color", pc)
 		m.set_shader_parameter("point_pos", pp)
 		m.set_shader_parameter("point_params", pq)
+		m.set_shader_parameter("point_down", pd)
 
 
 ## Linear fog like THREE.Fog (smoothstep(near, far, view depth)); additive light fades out, the rest mixes toward `color`.

@@ -19,10 +19,13 @@ static func _put(name: String, v: Variant) -> void: RenderingServer.global_shade
 static func _stage(room: Node3D) -> void:
 	room.set_meta("clay_toon", true); var look: Dictionary = room.get_meta("clay_look"); var world: WorldEnvironment = room.get_node("Environment"); var env := world.environment; var exposure: float = look.exposure * TOON.exposure
 	for n: String in ["Fill", "Rim"]: room.get_node(n).light_specular = 4.0            # Godot hands a sun's number on as it is, a lamp's doubled
+	# a hard edge needs an even filter: one tap (Godot's soft ones are strewn by a noise, which the cut turns into dots and which loses thin shadows), fine enough near the camera
+	var key: DirectionalLight3D = room.get_node("Key"); key.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS; key.directional_shadow_split_1 = 0.08; key.directional_shadow_split_2 = 0.2; key.directional_shadow_split_3 = 0.45; key.directional_shadow_blend_splits = false; key.shadow_normal_bias = 1.5
+	RenderingServer.directional_shadow_atlas_set_size(8192, true); RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD); RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_HARD)
 	_put("clay_exposure", exposure); _put("clay_curve", 2.0); env.tonemap_mode = Environment.TONE_MAPPER_LINEAR; env.tonemap_exposure = 1.0; env.tonemap_white = 1.0
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED; env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED; _around(env.sky.sky_material)
 	var work: Pass.Work = room.get_meta("clay_pass"); var c := Color.html(TOON.line); work.curve = 2.0; work.exposure = exposure; Pass.lines(world, work, {"ink": Vector3(c.r, c.g, c.b), "amount": TOON.amount, "width": TOON.width, "crease": TOON.crease, "saturation": TOON.saturation})
-	var haze := Tone.neutral_back(room.get_meta("clay_haze"), exposure); _put("clay_fog_color", Vector3(haze[0], haze[1], haze[2]))
+	var haze := Tone.neutral_back(room.get_meta("clay_haze"), exposure); _put("clay_fog_color", Vector3(haze[0], haze[1], haze[2])); room.get_meta("clay_effect_light").fog_color = Color(haze[0], haze[1], haze[2]); ClayLook.light_effects(room.get_parent())
 ## The light from all around in three flat values: up, down, and to each side.
 static func _around(sky: ShaderMaterial) -> void:
 	var k: Variant = sky.get_shader_parameter("map_lights"); var t: Texture2D = sky.get_shader_parameter("map"); var side := Image.create_empty(SIDES, 1, false, Image.FORMAT_RGBAF); var up := Vector3.ZERO; var down := Vector3.ZERO

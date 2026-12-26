@@ -8,6 +8,8 @@ const Recipe := preload("res://addons/godot_clay/stage/recipe.gd")
 const Look := preload("res://addons/godot_clay/stage/thing_look.gd")
 const Rec := preload("res://addons/godot_clay/stage/rec.gd")
 const M4 := preload("res://addons/godot_clay/stage/m4.gd")
+## A sculpt shows no wood, brick or leaves and no room mirrored in it: CozyClay 3.3.10 draws copies of its materials (shared-sculpt.js), and three.js leaves what draws those out of a copy. true: they stay.
+static var patterned := false
 const KEPT := 64                   # recipes whose meshes are kept
 
 static func _packed(list: Array) -> Array: return list.map(func(p: Array) -> PackedFloat64Array: return PackedFloat64Array(p))
@@ -59,6 +61,7 @@ static func build(recipe: Dictionary, color := "", flat := "", rank := 0) -> Nod
 		var part: Dictionary = row.part; var node: GeometryInstance3D; var on_corners: bool = flat == "" and (part.has("gradient") or row.has("multi")); var m: ShaderMaterial
 		if flat != "": m = Look.ClayLook.auto_flat_material(flat)
 		else: m = Look.ClayLook.look_material(pulled(rank, {"material": part.get("material"), "finish": part.get("finish"), "color": "#ffffff" if on_corners else part.color, "size": Vector3(part.size[0], part.size[1], part.size[2]), "vertex_colors": on_corners}))
+		if flat == "" and not patterned: m.set_shader_parameter("has_pattern", false); m.set_shader_parameter("env_intensity", 0.0)
 		if tint != null and flat == "": var own := (m.get_shader_parameter("base_color") as Color).srgb_to_linear(); var by := (tint as Color).srgb_to_linear(); m.set_shader_parameter("base_color", Color(own.r * by.r, own.g * by.g, own.b * by.b).linear_to_srgb())
 		if rank > 0 and flat == "": m.set_shader_parameter("pull", float(rank))
 		if row.has("multi"): node = MultiMeshInstance3D.new(); node.multimesh = row.multi

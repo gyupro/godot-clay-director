@@ -111,9 +111,22 @@ static func _flat(made: Dictionary) -> void:
 		else: n.spot_attenuation = 0.0; n.spot_range = far * 1.5 if end else NO_RANGE
 	RenderingServer.global_shader_parameter_set("clay_lamps", ImageTexture.create_from_image(img))
 
+## Who lays a stage's halos over the finished picture (picture_pass.gd). Without a stage the disc of _halo is drawn like any other thing.
+static func _pass(made: Dictionary) -> Object:
+	for m: Dictionary in made.values():
+		var at: Node = m.lamp if m.has("lamp") else m.get("halo"); if at == null or at.get_parent() == null: continue
+		var room := at.get_parent().get_node_or_null(ClayLook.STAGE_NODE); return room.get_meta("clay_pass") if room != null and room.has_meta("clay_pass") else null
+	return null
+## Smoke, dust and rain (clay_effects.gd) beside the lamps take their light as well.
+static func _on_smoke(made: Dictionary, suns: Array, near: Array) -> void:
+	for m: Dictionary in made.values():
+		var at: Node = m.lamp if m.has("lamp") else m.get("halo"); if at == null or at.get_parent() == null: continue
+		for n: Node in at.get_parent().get_children(): if n.has_method("set_lamps"): n.set_lamps(suns, near)
+		return
+
 ## Every lamp and glow at a frame. exposure: what the stage multiplies its own lights with when it has no exposure of its own (clay_look.gd, output "export").
 static func place(made: Dictionary, objects: Array, frame: float, take := {}, people := {}, characters := [], exposure := 1.0) -> void:
-	var things := Travel.by_id(objects)
+	var things := Travel.by_id(objects); var suns := []; var near := []; var pass_of: Object = _pass(made); var halos := []
 	for o: Dictionary in objects:
 		var mine: Dictionary = made.get(o.id, {}); if mine.is_empty(): continue
 		var seen: bool = not Things.is_hidden(o, objects, characters) and Travel.shown(o.id, frame, take, things); var at := Nodes.world(things, o, frame, take, people)
@@ -125,8 +138,13 @@ static func place(made: Dictionary, objects: Array, frame: float, take := {}, pe
 			elif n is SpotLight3D: n.spot_range = v.distance if v.distance > 0.0 else NO_RANGE
 			else: n.directional_shadow_max_distance = v.shadow.far if v.has("shadow") else 40.0
 			if v.has("target"): var dir := (V64.to(v.target) - n.position).normalized(); n.basis = Basis.looking_at(dir, Vector3.UP if absf(dir.y) < 0.999 else Vector3.FORWARD)
+			if seen and v.intensity > 0.0:
+				var shine: Dictionary = {"color": Color.html(v.color).srgb_to_linear() * float(v.intensity * exposure), "dir": n.basis.z, "pos": n.position, "distance": v.get("distance", 0.0)}; if v.type == "spot": shine.merge({"down": -n.basis.z, "angle": v.angle, "penumbra": v.penumbra})
+				(suns if v.type == "directional" else near).append(shine)
 		if mine.has("halo"):
 			var d := M4.decompose(at); var g := glow(o, gain(o, frame, take), d[2]); var h: MeshInstance3D = mine.halo; h.visible = seen and g.seen
 			h.transform = Transform3D(Basis.from_scale(Vector3.ONE * maxf(g.size, 1e-6)), V64.to(M4.at(at, [0.0, g.centre, 0.0]))); h.material_override.set_shader_parameter("strength", g.halo)
+			if pass_of != null: h.layers = 0; if h.visible: var c := Color.html(g.color).srgb_to_linear(); halos.append([h.position, g.size, Vector3(c.r, c.g, c.b) * g.halo])
 			for m: ShaderMaterial in mine.surfaces: m.set_shader_parameter("emissive", Color.html(g.color)); m.set_shader_parameter("emissive_intensity", g.strength)
-	_flat(made)
+	if pass_of != null: pass_of.halos = halos
+	_flat(made); _on_smoke(made, suns, near)

@@ -12,7 +12,8 @@ const FILL := ["#eef2f4", Vector3(-6, 4, -4)]
 const RIM := ["#ffffff", Vector3(2, 3, 9)]
 
 ## The stage under `root`. stage: {lighting, keyLight} of a scene file. opts: theme "dark" | "light"; grid: no floor but lines; deck: false for no floor at all;
-## view "export" (haze begins at 55 m unless more is asked for) | "canvas"; maps {id: path of an HDR file}; shadow_distance (m).
+## view "export" (haze begins at 55 m unless more is asked for) | "canvas"; maps {id: path of an HDR file}; shadow_distance (m);
+## own_curve: the finished picture is handed on as it is, Godot tones nothing. Its ACES cannot give back every colour that glows laid over each other make (a green beam turns yellow).
 static func build(root: Node3D, stage: Dictionary, opts := {}) -> Node3D:
 	remove(root); ClayLook.ensure_globals(); var theme := "light" if opts.get("theme") == "light" else "dark"; var grid: bool = opts.get("grid", false)
 	var look := Light.look(stage.get("lighting"), stage.get("keyLight"), theme, grid); var key := Light.key_light(stage.get("keyLight")); var room := Node3D.new(); room.name = ClayLook.STAGE_NODE; room.set_meta("clay_look", look); room.set_meta("clay_key", key)
@@ -35,6 +36,7 @@ static func build(root: Node3D, stage: Dictionary, opts := {}) -> Node3D:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY if lit else Environment.AMBIENT_SOURCE_DISABLED; env.ambient_light_sky_contribution = 1.0; env.ambient_light_energy = 1.0; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY if lit else Environment.REFLECTION_SOURCE_DISABLED
 	var world := WorldEnvironment.new(); world.name = "Environment"; world.environment = env; room.add_child(world); room.add_child(_sheet(haze, opts.get("deck", true) and not grid))
 	var work := Pass.put(world); work.haze = haze; work.haze_ink = Vector3(ink[0], ink[1], ink[2]); work.exposure = look.exposure; work.dark = clampf(look.ao, 0.0, 1.0); work.deck = opts.get("deck", true) and not grid; room.set_meta("clay_pass", work)
+	if opts.get("own_curve", false) and RenderingServer.get_rendering_device() != null: work.own = true; env.tonemap_mode = Environment.TONE_MAPPER_LINEAR; env.tonemap_exposure = 1.0; env.tonemap_white = 1.0
 	if grid: room.add_child(_floor("Grid", ClayLook.shader("clay_grid.gdshader"), 0.001))
 	elif opts.get("deck", true): room.add_child(_deck(look.lightDeck))
 	_effect_light(room, look, key, sun_color, back, haze); root.add_child(room); ClayLook.light_effects(root); return room

@@ -78,8 +78,8 @@ func _write(next: Array) -> void:
 	for o: Dictionary in next.filter(func(r: Dictionary) -> bool: return r.get("remove") is bool and r.remove): next = Things.remove(next, o.id)
 	if not Rec.same(next, rows): rows = Made.stamp(rows, next)
 func _changed(before: Array) -> Array:
-	var seen := {}; for o: Dictionary in before + rows: seen[o.id] = true
-	return seen.keys().filter(func(id: Variant) -> bool: return Rec.raw({"o": Rec.find(before, id)}, "o") != Rec.raw({"o": Rec.find(rows, id)}, "o"))
+	var was := Rec.by_id(before); var now := Rec.by_id(rows); var seen := {}; for o: Dictionary in before + rows: seen[o.id] = true
+	return seen.keys().filter(func(id: Variant) -> bool: return was.has(id) != now.has(id) or not Rec.same(was.get(id), now.get(id)))
 func _done(before: Array, summary: String) -> Dictionary: return {"affectedIds": _changed(before), "summary": summary}
 static func _message(t: String, most := 120) -> String: return t if t.length() <= most else t.left(most - 1) + "…"
 static func _patch(args: Dictionary) -> Dictionary: return JS.dict(args.get("placement")).merged({"name": args.name} if args.has("name") else {}, true)

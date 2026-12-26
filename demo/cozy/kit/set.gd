@@ -9,11 +9,14 @@ extends RefCounted
 const Commands := preload("res://addons/godot_clay/stage/commands.gd")
 const Rec := preload("res://addons/godot_clay/stage/rec.gd")
 const Things := preload("res://addons/godot_clay/stage/things.gd")
+const Paint := preload("res://demo/cozy/kit/paint.gd")
 
 var scene := {"id": "set", "objects": [], "stage": {}, "characters": []}
 var said := []                      # what a command refused or warned about, and why
 var base := Transform3D()           # the frame places are given in
 var under := ""                     # the group new things hang under when they name no parent
+var lit := {}                       # light(): the film's light, keyLight and look
+var _on := {}                       # .. as paint.gd wants it
 var _ids := {}
 
 # ------------------------------------------------------------------ the engine's commands
@@ -32,8 +35,12 @@ static func xyz(v: Vector3) -> Dictionary: return {"x": _r(v.x), "y": _r(v.y), "
 static func hex(c: Variant) -> String: return "#" + c.to_html(false) if c is Color else str(c)
 ## A colour lighter (k > 0) or darker (k < 0).
 static func shade(c: Variant, k: float) -> String: var a := Color.html(hex(c)); return hex(a.lightened(k) if k > 0 else a.darkened(-k))
-## The colour to give a thing that shall LOOK like `c` in full light (a colour read off a picture of the original): the light of a stage draws about `gain` times brighter than the colour itself.
-static func seen(c: Variant, gain := 1.55) -> String: var a := Color.html(hex(c)).srgb_to_linear(); return hex(Color(a.r / gain, a.g / gain, a.b / gain).linear_to_srgb())
+## Says first which light the film stands in: a preset's name or {preset, ..}, numbers of the key light, the look. The film then needs no `light`, `keyLight`, `look` of its own, and seen() gives the very paint.
+func light(l: Variant = "day", key := {}, look := "toon") -> void: lit = {"light": l, "keyLight": key, "look": look}; _on = Paint.light(l, key, look)
+## The paint for a thing that shall LOOK like `c`, a colour read off a picture of the original. face: "up", "front" (+z), "right" (+x), "back", "left", "down", degrees of yaw or a direction; sun false: it was read off in a shadow. Exact after light(); without it a guess for daylight.
+func seen(c: Variant, face: Variant = "up", sun := true) -> String:
+	if lit.size(): return hex(Paint.paint(hex(c), _on, Paint.normal(face), sun))
+	var a := Color.html(hex(c)).srgb_to_linear(); return hex(Color(a.r / 1.55, a.g / 1.55, a.b / 1.55).linear_to_srgb())
 func frame(x := 0.0, z := 0.0, yaw := 0.0, y := 0.0) -> void: base = Transform3D(Basis(Vector3.UP, deg_to_rad(yaw)), Vector3(x, y, z))
 
 func _name_id(id: String, name: String) -> String:

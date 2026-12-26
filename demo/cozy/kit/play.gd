@@ -27,7 +27,7 @@ const CamMath := preload("res://addons/godot_clay/cam_math.gd")
 const HOME := "res://demo/cozy/"
 const OUT := "res://out/cc/"
 const KNOWN := ["name", "frames", "fps", "size", "look", "light", "lighting", "keyLight", "floor", "theme", "scene", "set", "cast", "move", "levels", "show", "shots", "ref", "shadow_distance", "far", "note", "repair", "exposure"]
-const ACTOR := ["figure", "size", "head", "colour", "ink_colour", "paint", "ink", "eyes", "hands", "wear", "at", "yaw", "spec", "acts", "pose", "poses", "hips", "with", "touch", "solid", "people", "show", "repair", "note", "blend", "floor"]
+const ACTOR := ["figure", "size", "head", "colour", "ink_colour", "joints", "paint", "ink", "eyes", "hands", "wear", "at", "yaw", "spec", "acts", "pose", "poses", "hips", "with", "touch", "solid", "people", "show", "repair", "note", "blend", "floor"]
 
 var name := ""
 var film := {}
@@ -56,7 +56,7 @@ func open(film_name: String, other := {}) -> String:
 		var read: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder + "film.json")); if not read is Dictionary: return "film.json of %s is not JSON" % name
 		film = read
 	else: return "no film.gd or film.json in %s" % folder
-	film = film.merged(other, true)
+	film = set_of.lit.merged(film, true).merged(other, true)
 	for k: String in film: if not k in KNOWN: said.append("film.%s is not a word of a film (%s)" % [k, ", ".join(PackedStringArray(KNOWN))])
 	frames = int(film.get("frames", 0)); fps = float(film.get("fps", 24)); if frames < 1: return "film.frames is missing"
 	if film.has("scene"):
@@ -312,6 +312,26 @@ func bone(id: String, which: Variant, f: float) -> Transform3D:
 		if _poses.size() > 900: _poses.clear()
 		_poses[key] = Take.pose(who.take, sk, k)
 	var s: Variant = _poses[key]; var j: int = sk.at(b); return up * Transform3D(s.R[j] if which else Basis(), s.P[j])
+const THIN := 0.1                    # m: a hand closes round what is no thicker than this in two of its three sizes; a crate it holds flat
+## Whether the left and the right hand hold something thin at a frame.
+func fists(id: String, f: int) -> Array:
+	var out := [false, false]; var mine: Dictionary = cast[id].take.objects
+	for o: String in mine:
+		var t: Dictionary = mine[o]; if not t.has("hold") or f >= t.hold.size() or t.hold[f] == 0 or not things.has(o): continue
+		var size := _size(o); if size[1] > THIN: continue
+		var at: Vector3 = _xform(Nodes.world(things, things[o], f, take, people())).origin; var far := [bone(id, "LeftHand", f).origin.distance_to(at), bone(id, "RightHand", f).origin.distance_to(at)]
+		for i in 2: if far[i] < 0.16 + size[2] / 2.0 and far[i] < far[1 - i] + 0.05: out[i] = true
+	return out
+## The three sizes of a thing with all that hangs on it, the smallest first.
+func _size(id: String) -> Array:
+	if not _sizes.has(id):
+		var box := AABB(); var first := true
+		for o: Dictionary in [things[id]] + Things.descendants(set_of.scene.objects, id):
+			if o.get("renderer") in ["group", "empty", "light", "effect"]: continue
+			var w := _xform(Nodes.world(things, o, 0, {}, {})); var foot: Dictionary = o.get("footprint", {}); var one := w * AABB(Vector3(-float(foot.get("width", 0.0)) / 2, 0, -float(foot.get("depth", 0.0)) / 2), Vector3(foot.get("width", 0.0), o.get("height", 0.0), foot.get("depth", 0.0))); box = one if first else box.merge(one); first = false
+		var s := [box.size.x, box.size.y, box.size.z]; s.sort(); _sizes[id] = s
+	return _sizes[id]
+var _sizes := {}
 ## People as the engine's nodes and lamps ask for them.
 func people() -> Dictionary:
 	var out := {}
@@ -342,7 +362,7 @@ func camera(f: float) -> Dictionary:
 	var i := shot_index(f); var s: Dictionary = list[i]; var out := _engine_camera(i, f) if s.has("follow") or s.has("rail") or s.has("camera") or s.has("cameraKeys") else _free(s, f)
 	if s.has("shake"):          # the hand that holds the camera; the engine's shots have no word for it, cam_rig.gd has the function
 		var e: Vector3 = out.basis.get_euler(EULER_ORDER_YXZ); var fr := {"x": out.pos.x, "y": out.pos.y, "z": out.pos.z, "yaw": e.y, "pitch": e.x, "roll": e.z}; var hand := Rig.new(); hand.fps = fps; hand._shake(fr, s.shake, int(f)); out.pos = Vector3(fr.x, fr.y, fr.z); out.basis = CamMath.basis_of(fr)
-	return out
+	out.shift = Vector2(s.shift[0], s.shift[1]) if s.has("shift") else Vector2.ZERO; return out
 static func fov_of(k: Dictionary, other := 35.0) -> float: return float(k.fov) if k.has("fov") else rad_to_deg(Lens.mm_to_fov(float(k.get("mm", other))))
 func _look(pos: Variant, aim: Variant, mm: float, roll: float, f: float) -> Dictionary: return _frame(point(pos, f), point(aim, f), rad_to_deg(Lens.mm_to_fov(mm)), roll)
 static func _frame(p: Vector3, to: Vector3, fov: float, roll: float) -> Dictionary:

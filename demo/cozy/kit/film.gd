@@ -2,7 +2,7 @@ extends SceneTree
 ## Draws the films of demo/cozy. bash demo/cozy/run.sh <film> check|draw|sheet|film [key=value ..]; what a film may say is in README.md.
 ## License: AGPL-3.0-or-later (godot_clay).
 ##   check   no window: the set, the motions (compiled when they changed; again=1, only=<who>), what the checks say, the cameras; motions are kept in out/cc/<film>/takes
-##   draw    frames=0..95:12 | 3,20,41 (default 9 across the film)  size=640x360   look= light= floor= theme= (instead of the film's own)  cam=x,y,z,tx,ty,tz[,mm] a camera of your own  cols=3: out/cc/<film>/draw/f0012.png and all of them in draw.png
+##   draw    frames=0..95:12 | 3,20,41 (default 9 across the film)  size=640x360   look= light= floor= theme= (instead of the film's own)  cam=x,y,z,tx,ty,tz[,mm] a camera of your own  cols=3: out/cc/<film>/draw/f0012.png and all of them in draw.png;  into=res://out/cc/mine/ writes into another folder
 ##   sheet   the frames the film names in `ref` beside the pictures of the original: out/cc/<film>/sheet_<name>.png (ours in the original's grid) and both_<name>.png
 ##   words   what a motion spec may say (motion3/describe.gd): topic=essentials | skills | channels | goals | objects | anchors .. name=walkTo
 ##   film    from=.. to=..: the frames as pictures in out/cc/<film>/frames (run.sh calls it in parts and makes the mp4)
@@ -40,17 +40,24 @@ func _run() -> String:
 	if args.get("mode") == "words": var d: Variant = load("res://addons/godot_clay/motion3/describe.gd").describe(args.get("topic", "essentials"), args.name if args.get("name", "") != "" else null); print(d if d is String else JSON.stringify(d, "  ")); return ""
 	var name: String = args.get("film", ""); var mode: String = args.get("mode", "check"); var t0 := Time.get_ticks_msec(); var other := {}; for k: String in ["look", "light", "floor", "theme"]: if args.has(k): other[k] = args[k]
 	var bad := play.open(name, other); if bad != "": return bad
-	out = Play.OUT + name + "/"; DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out)); bad = play.rehearse(args.get("again") == "1", args.get("only", "")); if bad != "": return bad
+	out = args.get("into", Play.OUT + name).trim_suffix("/") + "/"; DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out)); bad = play.rehearse(args.get("again") == "1", args.get("only", "")); if bad != "": return bad
 	if mode == "check": return _check(t0)
 	for s: String in play.said: print("! ", s.left(300))
 	if DisplayServer.get_name() == "headless": return "pictures need a window: run without --headless"
+	await _turn(); var t1 := Time.get_ticks_msec()
 	await _put_up(_size("640x360" if mode in ["draw", "sheet"] else "%dx%d" % [play.film.get("size", [1280, 720])[0], play.film.get("size", [1280, 720])[1]]))
 	match mode:
 		"draw": bad = await _draw(_frames(args.get("frames", "")))
 		"sheet": bad = await _sheets()
 		"film": bad = await _reel(int(args.get("from", 0)), mini(int(args.get("to", play.frames - 1)), play.frames - 1))
 		_: bad = "no mode called %s (check, draw, sheet, film)" % mode
-	print("%s: %.1f s" % [mode, (Time.get_ticks_msec() - t0) / 1000.0]); StageSet.remove(stage); port.free(); return bad
+	print("%s: %.1f s, of them %.1f with the graphics card" % [mode, (Time.get_ticks_msec() - t0) / 1000.0, (Time.get_ticks_msec() - t1) / 1000.0]); _over(); StageSet.remove(stage); port.free(); return bad
+## Everything that needs no graphics card is done: run.sh stands in line for it now and says when it is our turn.
+func _turn() -> void:
+	if not args.has("turn"): return
+	FileAccess.open(args.turn + ".ask", FileAccess.WRITE).close()
+	while not FileAccess.file_exists(args.turn + ".go"): await create_timer(0.2).timeout
+func _over() -> void: if args.has("turn"): FileAccess.open(args.turn + ".over", FileAccess.WRITE).close()
 func _size(other: String) -> Vector2i: var s: PackedStringArray = str(args.get("size", other)).split("x"); return Vector2i(int(s[0]), int(s[1]))
 func _frames(text: String) -> Array:
 	var n := play.frames
@@ -74,14 +81,14 @@ func _put_up(size: Vector2i) -> void:
 	port = SubViewport.new(); port.size = size; port.msaa_3d = Viewport.MSAA_4X; port.positional_shadow_atlas_size = 4096; port.render_target_update_mode = SubViewport.UPDATE_ALWAYS; port.own_world_3d = true; get_root().add_child(port); await process_frame
 	stage = Node3D.new(); port.add_child(stage); cam = Camera3D.new(); port.add_child(cam); cam.make_current(); cam.near = 0.05; cam.far = float(play.film.get("far", 200.0)); var film := play.film; var objects: Array = play.set_of.scene.objects; var files: Dictionary = play.set_of.scene.get("files", {})
 	nodes = Nodes.build(stage, objects, files); lamps = Lights.build(stage, objects, nodes); var look: String = film.get("look", "toon")
-	for id: String in film.get("cast", {}):
-		var who: Dictionary = film.cast[id]; var f := Figure.build(who.get("figure", "cube"), {"ink_colour": "#1d2233"}.merged(who, true).merged({"name": id}, true)); stage.add_child(f); var p := Player.new(); var bad := p.setup(play.cast[id].take.merged({"objects": {}}, true), f, {}); p.keep_place = true
+	for id: String in film.get("cast", {}):          # the drawn look draws a figure's lines itself, as thin as every other line
+		var who: Dictionary = film.cast[id]; var f := Figure.build(who.get("figure", "cube"), (who if who.has("ink") or look != "toon" else who.merged({"ink": false})).merged({"name": id}, true)); stage.add_child(f); var p := Player.new(); var bad := p.setup(play.cast[id].take.merged({"objects": {}}, true), f, {}); p.keep_place = true
 		if bad != "": printerr("film: ", id, ": ", bad)
 		actors[id] = {"figure": f, "player": p}
 	var fx := objects.filter(func(o: Dictionary) -> bool: return o.get("renderer") == "effect")
 	if fx.size():
 		smoke = Effects.create(fx, play.fps); smoke.pose_fn = _emitter; stage.add_child(smoke)
-	var floor: Variant = film.get("floor", true); var opts := {"theme": film.get("theme", "light" if look == "greybox" else "dark"), "grid": floor is String and floor == "grid", "deck": floor is not bool or floor, "maps": files, "shadow_distance": film.get("shadow_distance", 40.0)}
+	var floor: Variant = film.get("floor", true); var opts := {"theme": film.get("theme", "light" if look == "greybox" else "dark"), "grid": floor is String and floor == "grid", "deck": floor is not bool or floor, "maps": files, "own_curve": true, "shadow_distance": film.get("shadow_distance", 40.0)}
 	var room := StageSet.build(stage, play.stage, opts); var deck := room.get_node_or_null("Deck")
 	if floor is String and floor.begins_with("#") and deck != null: for k: String in ["deck_color", "deck_emissive"]: deck.material_override.set_shader_parameter(k, Color.html(floor))
 	if look == "toon":
@@ -99,12 +106,17 @@ func _set_frame(f: int) -> void:
 	var objects: Array = play.set_of.scene.objects
 	for id: String in actors:
 		var a: Dictionary = actors[id]; a.figure.visible = play.here(id, f); a.player.apply(f)
-		a.figure.transform = play.body(id, f)
+		a.figure.transform = play.body(id, f); var held: Array = play.fists(id, f); Figure.RigModel.set_grip(a.figure, held[0], held[1])
 		var bones := Player.find_skeleton(a.figure); if bones != null: bones.force_update_all_bone_transforms()
 	var them := play.people(); Nodes.place(nodes, objects, f, play.take, them); Lights.place(lamps, objects, f, play.take, them)
 	if smoke != null: smoke.set_frame(f)
 	if args.has("cam"): var c: Array = Array(str(args.cam).split(",")).map(func(s: String) -> float: return float(s)); var p := Vector3(c[0], c[1], c[2]); cam.transform = Transform3D(Basis.looking_at((Vector3(c[3], c[4], c[5]) - p).normalized(), Vector3.UP if absf((Vector3(c[3], c[4], c[5]) - p).normalized().y) < 0.99 else Vector3.FORWARD), p); cam.fov = rad_to_deg(Play.Lens.mm_to_fov(c[6] if c.size() > 6 else 28.0))
-	else: var c := play.camera(f); cam.transform = Transform3D(c.basis, c.pos); cam.fov = c.fov
+	else: var c := play.camera(f); cam.transform = Transform3D(c.basis, c.pos); cam.fov = c.fov; _aside(c.shift, c.fov)
+## The picture is a part of a wider one: the lens looks at a place `shift` (parts of its width and height) right and down of its middle.
+var _is_aside := false
+func _aside(shift: Vector2, fov: float) -> void:
+	if shift != Vector2.ZERO: var tall := 2.0 * cam.near * tan(deg_to_rad(fov) / 2.0); cam.set_frustum(tall, Vector2(-shift.x * tall * port.size.x / port.size.y, shift.y * tall), cam.near, cam.far); _is_aside = true
+	elif _is_aside: cam.projection = Camera3D.PROJECTION_PERSPECTIVE; _is_aside = false
 var _warm := false
 func _picture(f: int) -> Image:
 	_set_frame(f)
@@ -122,17 +134,22 @@ func _reel(a: int, b: int) -> String:
 	var to := ProjectSettings.globalize_path(out + "frames"); DirAccess.make_dir_recursive_absolute(to)
 	for f in range(a, b + 1): var img: Image = await _picture(f); if img.save_png("%s/f%05d.png" % [to, f]) != OK: return "cannot write into %s" % to
 	return ""
-## ref: [{"sheet": "stones_1.jpg", "grid": [3, 2], "frames": [10, 40, ..], "cell": [523, 294] (default: 16:9 cells), "at": [frame of ours, ..] when it is another one}]
+## ref: [{"sheet": "stones_1.jpg", "grid": [3, 2], "frames": [10, 40, ..], "cell": [523, 294] (default: 16:9 cells), "at": [frame of ours, ..] when it is another one, "part": [x, y, w, h] the part of our picture theirs shows, 0..1}]; every pair is kept in pairs/
 func _sheets() -> String:
 	var refs: Array = play.film.get("ref", []); if refs.is_empty(): return "film.ref names no pictures of the original"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out + "pairs"))
 	for r: Dictionary in refs:
 		var theirs := Image.load_from_file(ProjectSettings.globalize_path(REF + r.sheet)); if theirs == null: return "no picture %s" % r.sheet
 		theirs.convert(Image.FORMAT_RGB8); var grid: Array = r.grid; var step := Vector2(theirs.get_width() / float(grid[0]), theirs.get_height() / float(grid[1])); var cell := Vector2i(int(step.x), int(minf(step.x * 9.0 / 16.0, step.y))) if not r.has("cell") else Vector2i(int(r.cell[0]), int(r.cell[1])); var w := int(clampf(1920.0 / int(grid[0]), 320, 640)); var size := Vector2i(w, w * cell.y / cell.x); var mine := []; var both := []; var row := []
 		if r.has("step"): step = Vector2(r.step[0], r.step[1])
 		for i in r.frames.size():
 			var f := int(r.at[i] if r.has("at") else r.frames[i]); if f >= play.frames: continue
-			var img: Image = await _picture(f); img.convert(Image.FORMAT_RGB8); img.resize(size.x, size.x * img.get_height() / img.get_width(), Image.INTERPOLATE_LANCZOS); _number(img, f); mine.append(img)
-			var c := Vector2i(int(step.x * (i % int(grid[0]))), int(step.y * (i / int(grid[0])))); var part := theirs.get_region(Rect2i(c, cell)); part.resize(size.x, size.y, Image.INTERPOLATE_LANCZOS); both.append(part); row.append(img)
+			var img: Image = await _picture(f); img.convert(Image.FORMAT_RGB8)
+			var pair := out + "pairs/%s_%04d_" % [str(r.sheet).get_basename(), int(r.frames[i])]
+			if r.has("part"): img = img.get_region(Rect2i(Vector2i(int(r.part[0] * img.get_width()), int(r.part[1] * img.get_height())), Vector2i(int(r.part[2] * img.get_width()), int(r.part[3] * img.get_height()))))
+			img.save_png(ProjectSettings.globalize_path(pair + "ours.png"));
+			img.resize(size.x, size.x * img.get_height() / img.get_width(), Image.INTERPOLATE_LANCZOS); _number(img, f); mine.append(img)
+			var c := Vector2i(int(step.x * (i % int(grid[0]))), int(step.y * (i / int(grid[0])))); var part := theirs.get_region(Rect2i(c, cell)); part.save_png(ProjectSettings.globalize_path(pair + "ref.png")); part.resize(size.x, size.y, Image.INTERPOLATE_LANCZOS); both.append(part); row.append(img)
 			if row.size() == int(grid[0]) or i == r.frames.size() - 1:
 				while row.size() < int(grid[0]): var none := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGB8); both.append(none); row.append(none)
 				both.append_array(row); row = []

@@ -16,6 +16,11 @@ static func id_of(d: Variant) -> Variant: return d.get("id") if d is Dictionary 
 static func find(rows: Array, id: Variant) -> Variant:
 	for row: Variant in rows: if row is Dictionary and row.get("id") is String and row.id == id: return row
 	return null
+## Every row under its id, the first of two that share one, as find() answers.
+static func by_id(rows: Array) -> Dictionary:
+	var out := {}
+	for row: Variant in rows: if row is Dictionary and row.get("id") is String and not out.has(row.id): out[row.id] = row
+	return out
 static func index(rows: Array, id: Variant) -> int:
 	for i in rows.size(): if rows[i] is Dictionary and rows[i].get("id") is String and rows[i].id == id: return i
 	return -1
@@ -47,7 +52,21 @@ static func json(v: Variant) -> String:
 	return JSON.stringify(v)
 ## The same for a field, "undefined" when it is not there: what a refusal quotes.
 static func raw(d: Variant, key: Variant) -> String: return json(d[key]) if d is Dictionary and d.has(key) else "undefined"
-static func same(a: Variant, b: Variant) -> bool: return json(a) == json(b)
+## Whether two records say the same, as json(a) == json(b) would find (keys in order, 1 and 1.0 alike), without writing either: what both share is not looked at
+## again and the first difference ends it, so a scene of many things is not written out for each command.
+static func same(a: Variant, b: Variant) -> bool:
+	if is_same(a, b): return true
+	if a is Dictionary and b is Dictionary:
+		if a.size() != b.size(): return false
+		var ka: Array = a.keys(); var kb: Array = b.keys()
+		for i in ka.size(): if str(ka[i]) != str(kb[i]) or not same(a[ka[i]], b[kb[i]]): return false
+		return true
+	if a is Array and b is Array:
+		if a.size() != b.size(): return false
+		for i in a.size(): if not same(a[i], b[i]): return false
+		return true
+	if a is String and b is String: return a == b
+	return json(a) == json(b)
 
 const BLANK := " \t\n\u000b\u000c\r\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
 static func trim(s: String) -> String: return s.lstrip(BLANK).rstrip(BLANK)

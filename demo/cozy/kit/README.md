@@ -4,11 +4,18 @@ Films in the manner of CozyClay's own examples, drawn by godot_clay from our own
 
 ```
 bash demo/cozy/run.sh <film> check                                 no window: set, motions, what the checks say, cameras. Motions are kept, only changed ones are compiled again (again=1: all, only=<who>)
-bash demo/cozy/run.sh <film> draw frames=0..95:12 size=640x360     out/cc/<film>/draw.png (frames=3,20,41 too; cam=x,y,z,tx,ty,tz,mm looks from a place of your own; cols=3; look= light= floor= theme= in place of the film's)
+bash demo/cozy/run.sh <film> draw frames=0..95:12 size=640x360     out/cc/<film>/draw.png (frames=3,20,41 too; cam=x,y,z,tx,ty,tz,mm looks from a place of your own; cols=3; into=res://out/cc/mine/ writes elsewhere; look= light= floor= theme= in place of the film's)
 bash demo/cozy/run.sh <film> sheet                                 out/cc/<film>/both_<sheet>.png: the original's rows above ours; sheet_<sheet>.png: ours alone
 bash demo/cozy/run.sh <film> film [part=120] [from= to=]           out/cc/<film>/<film>.mp4, 1280x720
 bash demo/cozy/run.sh words essentials                             what a motion spec may say; then: words skills walkTo | words channels | words objects | words goals | words anchors
 ```
+
+**Changed since the first films** (nothing of a film has to be written anew, but these can be taken out or put right):
+- Colours: put `s.light(..)` first and give what you read off a picture through `s.seen(..)`: exact now, not "1.5 times brighter". Take out factors and lights of your own that made up for it (`hemiSky`, tints).
+- The cube figure is the original's, box for box: every box whole on its own joint, its two hands (half open; a fist round anything thinner than 10 cm, by itself), lines as thin as all others (`ink_colour` is not needed). `chef_hat` and `apron` are cut after town_3.
+- `robot` is the mannequin of the originals now: broad planes, soft edges, balls in the joints. Plates over it are not needed; a whole suit (Head, Spine2, Spine and Hips) takes the place of its own shapes.
+- Sculpts (`s.sculpt`, trees, rocks, bushes) are plain, without wood grain, leaf or stone pattern, as CozyClay really draws them. `s.box`, `ball`, `rod` and `sheet` with a `material` keep it.
+- Smoke is lit by the lamps beside it and shows on dark ground. Shadows have hard edges in the toon look. Round things have no dark specks any more.
 
 Work in this order: `check` until the motions are clean, `draw` at a small size with many frames in one go, `sheet` beside the original, `film` at the end. A first picture takes 5 to 20 s to put up, each further one about 0.1 s small and 0.3 s at 720p.
 
@@ -45,7 +52,7 @@ More to copy from: `park` (stream, trees, two people), `town_stage`, `town_move`
 |---|---|
 | `frames`, `fps` 24, `size` [1280, 720] | length and picture |
 | `look` | `toon` (lines and steps of light, the 3.3 films; default), `clay` (soft), `greybox` (soft, light floor: the older films) |
-| `light` | `day studio overcast golden dusk night interior stage`, or `{"preset": "golden", ..fields of the lighting}`: hemiSky, hemiGround, fog .. |
+| `light` | (or `s.light(..)`, see Colours) `day studio overcast golden dusk night interior stage`, or `{"preset": "golden", ..fields of the lighting}`: hemiSky, hemiGround, fog .. |
 | `keyLight` | `{x, y, z, intensity, color}` over the preset's: where the sun stands |
 | `floor` | `true` the engine's floor (dark: the band at the horizon; white with `greybox` or `"theme": "light"`), a colour for it, `"grid"` only its lines, `false` none |
 | `scene` | a CozyClay scene file (`.json`, beside film.gd) instead of or under the set |
@@ -56,7 +63,17 @@ More to copy from: `park` (stream, trees, two people), `town_stage`, `town_move`
 A word that is not known is told by `check`.
 
 ### Places, sizes, turns
-Metres, +Y up. A place is `[x, y, z]`, the middle of the thing's **underside**, or `[x, z]` on the floor. Degrees; yaw 0 looks along +Z, + turns towards +X. A second "tree" gets the id `tree-2`. Colours come out about 1.5 times brighter than their hex in full light: `s.seen("#6aa03c")` gives the colour that will *look* like one read off a picture of the original in daylight.
+Metres, +Y up. A place is `[x, y, z]`, the middle of the thing's **underside**, or `[x, z]` on the floor. Degrees; yaw 0 looks along +Z, + turns towards +X. A second "tree" gets the id `tree-2`. 
+### Colours: say the light first, then read them off the original
+A stage of CozyClay does not show a hex as it is: a white floor comes out `#e0eafd` by day, `#f6c7be` at the golden hour, `#5f6d8b` at night, and the same wall is another colour in the sun, in a shadow and on its other side. The engine draws exactly what CozyClay draws, so a hex of one of its scene files is right as it is. A colour *read off a picture* has to be worked back:
+
+```gdscript
+	s.light("golden", {"x": 10, "y": 5.6, "z": 10})            # first line of the film: it takes the place of the words light, keyLight and look
+	s.sheet("square", [0, 0], [30, 30], s.seen("#d09173"))     # read off the sunlit floor: comes out as #d09173 to the last digit
+	s.box("wall", .., s.seen("#f0a868", "front"))              # read off a wall that looks along +Z; "right" +X, "back", "left", "down", degrees of yaw or a direction
+	s.box("road", .., s.seen("#8c736f", "up", false))          # read off where it lies in a shadow
+```
+Read off near the camera (far things turn into the haze) and away from lamps. Without `s.light` the old guess for daylight holds (1.55 times). In a file of your own: `Paint.paint(hex, Paint.light(..), normal, in_the_sun)` and `Paint.shown(..)` of `kit/paint.gd`.
 
 ### The set: `s.` ..
 Every line answers the id of what it made; options left out have good values, the first comment line of each function in `nature.gd`, `town.gd` and `set.gd` names them all.
@@ -72,7 +89,7 @@ A square is `paving` + three `house` + `shop` + `lantern` + `fountain`; a night 
 
 ```
 day      "light": "day"
-evening  "light": {"preset": "golden", "hemiSky": "#d8c8c0", "hemiGround": "#8a6a58"}, "keyLight": {"color": "#ffbf86", "intensity": 1.8}
+evening  "light": "golden"                   as it is: the examples do not touch hemiSky, hemiGround, colour or strength, only where the sun stands ("keyLight": {"x", "y", "z"})
 night    "light": {"preset": "night", "fog": 0.1, "hemiSky": "#5a6a94"}, "keyLight": {"intensity": 0.5}
 pillars  "look": "greybox", "floor": "#d3d0c0", "light": {"preset": "studio", "sky": "#ecf2ee", "hemiSky": "#fffaf0", "hemiGround": "#6a6456"}, "keyLight": {"x": 4, "y": 12, "z": 6, "intensity": 1.3, "color": "#fff4e0"}, a robot with "colour": "#dcd4c2"
 maze     "look": "toon", "theme": "light", "light": "studio"
@@ -83,7 +100,7 @@ truck    "look": "clay" with the night light above
 `"who": {..}` with
 
 - `figure` `cube` (default), `robot` (the grey jointed mannequin), `man woman block capsule stick`, `x-bot` (the real file, only where COZYCLAY names an installed CozyClay; else the robot)
-- `size` 1 = 1.75 m; a child `"size": 0.6, "head": 1.3`. `colour`, `paint {"Hand": "#222", "UpLeg": ..}`, `ink_colour`, `hands` `mitten` | `fingers` (near shots) | `stiff`
+- `size` 1 = 1.75 m; a child `"size": 0.6, "head": 1.3`. `colour`, `joints` (the robot's balls), `paint {"Hand": "#222", "UpLeg": ..}`, `hands` of the cube `stiff` (the original's) | `mitten` | `fingers` (these two follow the fingers of the take)
 - `wear`: `chef_hat apron sunglasses helmet cap backpack scarf`, or your own `{"bone": "Head", "parts": [..], "at": [x, y, z]}`
 - `at`, `yaw`: where they stand when the film begins. On raised ground give the height in `at` and leave the spec at height 0: a spec counts from the ground its actor stands on (`floor` says another height).
 - what they do, one of:
@@ -116,6 +133,7 @@ One after the other, each from its `from` on; a new one is a cut.
 - dolly: `"keys": [{"f": 0, "pos": .., "aim": .., "mm": .., "roll": ..}, ..]`, `"smooth": true` for one curve through all of them, `"ease": "linear"`. A key says only what changes.
 - `aim` (and `pos`) is a place, `"who"` (the chest), `"who:Head"`, a thing's id, `"a+b"` (between them), or `{"of": "who", "add": [0, 0.3, 0], "lag": 8}`, which trails softly.
 - by hand: `"shake": 0.6`. Riding: `"with": "cart"` takes the camera along.
+- a part cut out of a wider picture: `"shift": [0.1, -0.05]`, the lens looks at a place that far right and down of the middle (parts of the width and the height). Upright things stay upright, unlike with a turned camera.
 - the engine's: `"follow": {"who", "distance" 3, "height" 1.6, "orbit" 0 (behind; 180 in front), "response" 0.7, "lead", "pitch", "mm"}`, `"rail": {"points": [[x, z], ..], "height" or "heights": [[0, 1.2], [1, 2.4]], "aim": id or place, "who", "mm", "roll"}`
 
 ### Beside the original: `ref`
