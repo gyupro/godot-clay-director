@@ -1,0 +1,28 @@
+{
+  "note": "Takes a tumbler off a counter, lifts it, puts it back and lets go.",
+  "model": "x-bot-tpose",
+  "scene": [
+    {"id": "counter", "name": "Counter", "renderer": "cube", "pos": [-0.1, 0, 0.62], "size": [1.1, 0.92, 0.5]},
+    {"id": "tumbler", "name": "Tumbler", "renderer": "cylinder", "pos": [-0.24, 0.92, 0.42], "size": [0.08, 0.14, 0.08]}
+  ],
+  "spec": {
+    "schema": "cozyclay.motion-spec.v1",
+    "fps": 24,
+    "frames": "auto",
+    "use": [
+      {"skill": "standIdle", "f0": 0, "args": {"at": [0, 0.02], "heading": 0}},
+      {"skill": "reachGrip", "f0": 24, "args": {"anchor": "cup", "side": "r", "reach": 20, "hold": 70, "release": 16, "elbow": [-0.2, -1, 0], "define": {"kind": "object", "object": "tumbler", "local": [0, 0.11, -0.008]}}}
+    ],
+    "keys": [
+      {"f": 6, "set": {"armw_r": 0, "abend_r": 10, "aswing_r": 0}},
+      {"f": 24, "set": {"armw_r": 1, "hand_r": [-0.27, 1.1, 0.18], "elbow_r": [-0.2, -1, 0]}},
+      {"f": 130, "set": {"armw_r": 1, "hand_r": [-0.27, 1.1, 0.18]}},
+      {"f": 152, "set": {"armw_r": 0, "abend_r": 10, "aswing_r": 0}}
+    ],
+    "objects": {"tumbler": {"prop": "cupGrip", "grab": 46, "release": 114, "keys": [{"f": 70, "pos": [-0.28, 1.07, 0.37]}, {"f": 84, "pos": [-0.28, 1.07, 0.37]}, {"f": 110, "pos": [-0.24, 0.92, 0.42]}]}},
+    "goals": [
+      {"name": "tumbler lifted", "moved": "object:tumbler", "by": 0.1, "at": [72, 82]}
+    ],
+    "label": "take a tumbler"
+  }
+}

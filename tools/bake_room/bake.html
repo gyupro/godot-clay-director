@@ -1,0 +1,47 @@
+<!doctype html>
+<!-- tools/bake_room/bake.html — see bake.mjs. License: AGPL-3.0-or-later (godot_clay); three.js is MIT. -->
+<meta charset="utf-8">
+<script type="importmap">{ "imports": { "three": "/three/build/three.module.js" } }</script>
+<script type="module">
+import * as THREE from "three";
+import { RoomEnvironment } from "/three/examples/jsm/environments/RoomEnvironment.js";
+const W = 128, H = 64, LEVELS = 9;
+try {
+	const renderer = new THREE.WebGLRenderer({ antialias: false });
+	// exactly what material-look.js studioReflections() builds
+	const generator = new THREE.PMREMGenerator(renderer), room = new RoomEnvironment();
+	const map = generator.fromScene(room, 0.04).texture;
+	const maxLod = map.mipmaps?.length ? map.mipmaps.length - 1 : Math.log2(map.image.width ?? map.image[0].width);
+	const material = new THREE.ShaderMaterial({
+		uniforms: { envMap: { value: map }, roughness: { value: 0 }, maxLod: { value: maxLod } },
+		vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+		// three r187: getIBLRadiance = textureLod(envMap, dir, roughnessToMip(roughness)), roughnessToMip = MAX_LOD * r * (2 - r)
+		fragmentShader: `uniform samplerCube envMap; uniform float roughness; uniform float maxLod; varying vec2 vUv;
+			void main() {
+				float az = (vUv.x - 0.5) * 6.283185307179586, el = (vUv.y - 0.5) * 3.141592653589793;
+				vec3 dir = vec3(cos(az) * cos(el), sin(el), sin(az) * cos(el));
+				float r = clamp(roughness, 0.0, 1.0);
+				gl_FragColor = vec4(textureLod(envMap, dir, maxLod * r * (2.0 - r)).rgb, 1.0);
+			}`,
+		depthTest: false, depthWrite: false,
+	});
+	const scene = new THREE.Scene(), camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+	scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material));
+	const target = new THREE.WebGLRenderTarget(W, H, { type: THREE.FloatType, colorSpace: THREE.LinearSRGBColorSpace, depthBuffer: false });
+	const all = new Float32Array(W * H * 4 * LEVELS), one = new Float32Array(W * H * 4);
+	for (let level = 0; level < LEVELS; level += 1) {
+		material.uniforms.roughness.value = level / (LEVELS - 1);
+		renderer.setRenderTarget(target);
+		renderer.render(scene, camera);
+		renderer.readRenderTargetPixels(target, 0, 0, W, H, one);
+		all.set(one, level * W * H * 4);
+	}
+	let max = 0; for (const v of all) max = Math.max(max, v);
+	const info = { width: W, height: H, levels: LEVELS, maxLod, cube: map.image?.width ?? map.image?.[0]?.width ?? null, three: THREE.REVISION, max };
+	await fetch(`/result?info=${encodeURIComponent(JSON.stringify(info))}`, { method: "POST", body: all.buffer });
+	document.title = "done " + JSON.stringify(info);
+} catch (error) {
+	document.title = "failed " + error;
+	await fetch(`/result?error=${encodeURIComponent(String(error?.stack ?? error))}`, { method: "POST", body: "" });
+}
+</script>

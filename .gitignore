@@ -1,0 +1,29 @@
+# Godot
+.godot/
+*.translation
+export_presets.cfg
+.import/
+# renders, reports, test output
+out/
+renders/
+*.mp4
+*.avi
+# camera tool backups
+*.bak
+*.bak_camtool0
+# local machine settings (GODOT path, driver, GPU lock)
+.clay.env
+# misc
+node_modules/
+__pycache__/
+*.tmp
+*.stackdump
+Thumbs.db
+.DS_Store
+# downloaded sources (tools/fetch_anims.sh)
+assets_src/
+# what belongs to somebody else or to you alone: Adobe's mannequin, a badge picture, scenes of your own
+addons/godot_clay/models/
+/shots/
+*.log
+.env

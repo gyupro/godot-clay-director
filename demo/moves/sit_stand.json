@@ -1,0 +1,30 @@
+{
+  "note": "Sits down on a stool, stays a moment, stands up again.",
+  "model": "x-bot-tpose",
+  "scene": [
+    {"id": "stool", "name": "Stool", "renderer": "cube", "pos": [0, 0, -0.47], "size": [0.42, 0.45, 0.38]}
+  ],
+  "spec": {
+    "schema": "cozyclay.motion-spec.v1",
+    "fps": 24,
+    "frames": 168,
+    "keys": [
+      {"f": 0, "set": {"root": [0, 1.03, 0], "yaw": 0, "pitch": 0, "spine_pitch": 0, "head_pitch": 0, "foot_l": [0.11, 0.087, 0.02], "foot_r": [-0.11, 0.087, 0.02], "fyaw_l": 8, "fyaw_r": -8, "knee_l": [0.12, 0, 1], "knee_r": [-0.12, 0, 1], "aswing_l": 0, "aswing_r": 0, "abend_l": 10, "abend_r": 10}},
+      {"f": 14, "set": {"root": [0, 1.03, 0], "pitch": 0, "spine_pitch": 0, "head_pitch": 0, "aswing_l": 0, "aswing_r": 0}},
+      {"f": 30, "set": {"root": [0, 0.8, -0.24], "pitch": 26, "spine_pitch": 14, "head_pitch": -8, "aswing_l": 30, "aswing_r": 30, "abend_l": 28, "abend_r": 28}},
+      {"f": 46, "set": {"root": [0, 0.6, -0.42], "pitch": 16, "spine_pitch": 10, "head_pitch": -6, "aswing_l": 34, "aswing_r": 34, "abend_l": 40, "abend_r": 40, "armw_l": 0, "armw_r": 0, "hand_l": [0.13, 0.65, -0.08], "hand_r": [-0.13, 0.65, -0.08], "elbow_l": [0.6, -1, -0.6], "elbow_r": [-0.6, -1, -0.6]}},
+      {"f": 60, "set": {"root": [0, 0.6, -0.42], "pitch": 0, "spine_pitch": 4, "head_pitch": 0, "armw_l": 1, "armw_r": 1, "hand_l": [0.13, 0.65, -0.08], "hand_r": [-0.13, 0.65, -0.08], "elbow_l": [0.6, -1, -0.6], "elbow_r": [-0.6, -1, -0.6]}},
+      {"f": 92, "set": {"root": [0, 0.6, -0.42], "pitch": 0, "spine_pitch": 4, "head_pitch": 0, "armw_l": 1, "armw_r": 1, "hand_l": [0.13, 0.65, -0.08], "hand_r": [-0.13, 0.65, -0.08], "elbow_l": [0.6, -1, -0.6], "elbow_r": [-0.6, -1, -0.6]}},
+      {"f": 106, "set": {"root": [0, 0.6, -0.42], "pitch": 28, "spine_pitch": 16, "head_pitch": -10, "aswing_l": 38, "aswing_r": 38, "abend_l": 36, "abend_r": 36, "armw_l": 0.6, "armw_r": 0.6, "hand_l": [0.13, 0.65, -0.08], "hand_r": [-0.13, 0.65, -0.08], "elbow_l": [0.6, -1, -0.6], "elbow_r": [-0.6, -1, -0.6]}},
+      {"f": 122, "set": {"armw_l": 0, "armw_r": 0, "root": [0, 0.8, -0.2], "pitch": 24, "spine_pitch": 12, "head_pitch": -6, "aswing_l": 26, "aswing_r": 26, "abend_l": 24, "abend_r": 24}},
+      {"f": 142, "set": {"root": [0, 1.03, 0], "pitch": 0, "spine_pitch": 0, "head_pitch": 0, "aswing_l": 0, "aswing_r": 0, "abend_l": 10, "abend_r": 10}}
+    ],
+    "checks": {"supports": [{"object": "stool", "part": "hips", "tol": 0.04}], "allow": [{"part": "hips", "object": "stool", "depth": 0.04}, {"part": "thigh", "object": "stool", "depth": 0.045}]},
+    "anchors": {"seat": {"kind": "world", "p": [0, 0.6, -0.42]}, "standing": {"kind": "world", "p": [0, 1.03, 0]}},
+    "goals": [
+      {"name": "sits", "near": ["joint:Hips", "anchor:seat"], "tol": 0.05, "at": [60, 90]},
+      {"name": "stands again", "near": ["joint:Hips", "anchor:standing"], "tol": 0.05, "at": [160, 167]}
+    ],
+    "label": "sit down and stand up"
+  }
+}

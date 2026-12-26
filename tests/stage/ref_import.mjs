@@ -1,0 +1,29 @@
+// Pictures and models brought into a scene, by CozyClay's own asset.import: what comes to stand where, and what is refused.   node ref_import.mjs <src> <out.json>
+// The function is inside a hook, so its text is taken from there; the browser's picture decoder is stood in for by the size in a PNG's head.   License: AGPL-3.0-or-later (godot_clay).
+import fs from "node:fs"; import path from "node:path"; import { createRequire, registerHooks } from "node:module"; import { pathToFileURL } from "node:url"; import { rand } from "./rand.mjs"; import { modelFiles } from "./files.mjs"; import { useCsg } from "./csg.mjs"; import { png as packed } from "./png.mjs";
+registerHooks({ resolve(name, context, next) { return ["react", "react-dom"].includes(name) ? { url: "data:text/javascript,export const useState=0,useRef=0,useEffect=0,useMemo=0,useSyncExternalStore=0,useCallback=0;export default {}", shortCircuit: true } : next(name, context); } });
+const src = path.resolve(process.argv[2]), load = f => import(pathToFileURL(path.join(src, f)).href); useCsg(src);
+const THREE = await import(pathToFileURL(createRequire(path.join(src, "scene-objects.js")).resolve("three").replace("three.cjs", "three.module.js")).href), S = await load("scene-objects.js"), Mesh = await load("scene-mesh.js"), Pictures = await load("scene-assets.js");
+const Objects = await load("commands/objects.js"), { validateStudioSchema } = await load("studio-agent-protocol.js"), R = rand(911), copy = v => JSON.parse(JSON.stringify(v ?? null));
+globalThis.createImageBitmap = async file => { const b = Buffer.from(await file.arrayBuffer()); if (b.length < 24 || b[0] !== 0x89) throw new Error("The source image could not be decoded."); return { width: b.readUInt32BE(16), height: b.readUInt32BE(20), close() {} }; };
+const text = fs.readFileSync(path.join(src, "domains/objects.js"), "utf8").replaceAll("\r\n", "\n"), at = text.indexOf("\tasync function importCommandAsset"), body = text.slice(at, text.indexOf("\n\t}\n", at) + 3);
+let objects = [], stored = []; const shared = { shotCamRef: { current: null }, look: { current: { yaw: 0 } } }, keep = async asset => { stored.push(asset); return asset; };
+const known = { ...S, ...Mesh, ...Pictures, domain: { write: update => { objects = update(objects); } }, appContext: { shared, live: { get state() { return { objects }; } } }, persistMeshAsset: keep, rememberAsset: keep };
+const importAsset = new Function(...Object.keys(known), body + "\nreturn importCommandAsset;")(...Object.values(known)), commands = new Map();
+Objects.register({ register: e => commands.set(e.id, e), registerToolAlias() {} }, { state: () => ({ objects }), storeDomain: () => null, importAsset: (args, context) => importAsset(args, context), fetchImportSource: async () => { throw new Error("no net"); } });
+const png = (w, h) => packed(w, h, Uint8Array.from({ length: w * h * 4 }, (_, i) => [((i >> 2) % w) * 9 % 256, Math.floor((i >> 2) / w) * 7 % 256, 90, 255][i % 4]));
+const models = Object.entries(modelFiles(THREE)).map(([name, b]) => [name, Buffer.from(b instanceof ArrayBuffer ? new Uint8Array(b) : b)]), pictures = [["poster.png", png(40, 30)], ["tall one.png", png(7, 61)], ["wide.webp.png", png(200, 11)], ["broken.png", Buffer.from("not a picture at all, that is long enough")]];
+const typeOf = name => ({ glb: "model/gltf-binary", obj: "model/obj", fbx: "model/fbx", png: "image/png" })[name.split(".").at(-1)] ?? "application/octet-stream", out = [];
+const said = async (args, before, camera) => {
+	objects = copy(before); stored = []; shared.shotCamRef.current = camera ? { position: { x: camera.position[0], y: camera.position[1], z: camera.position[2] } } : null; shared.look.current.yaw = camera?.yaw ?? 0; const entry = commands.get("asset.import");
+	try { const r = await entry.run(validateStudioSchema(entry.input, copy(args), "INVALID_ARGUMENT", "$.args"), { commit: f => f() }); return { answer: copy(r), object: copy(objects.at(-1)), asset: stored.map(({ bytes, ...a }) => ({ ...a, size: bytes.byteLength }))[0] }; } catch (e) { return { refused: e.code ?? "crash", message: e.message }; }
+};
+const cases = [...models.flatMap(m => [[m, "mesh"], [m, "mesh"], [m, "mesh"], ...(R.chance(0.2) ? [[m, "cutout"]] : [])]), ...pictures.flatMap(p => [[p, "cutout"], [p, "cutout"], [p, "cutout"], [p, "backdrop"], [p, "backdrop"], [p, "mesh"]])];
+for (const [[name, bytes], placeAs] of cases) {
+	const type = R.chance(0.85) ? typeOf(name) : R.pick(["application/octet-stream", "text/plain", "image/png"]), before = R.chance(0.5) ? [] : [S.createSceneObject("cube", [], {}), S.createCutoutObject({ assetId: "a", name: name }, [], {})], camera = R.chance(0.3) ? null : { position: [R.round(-9, 9), 1.5, R.round(-9, 9)], yaw: R.round(-3, 3) };
+	const args = { source: `data:${type};base64,${bytes.toString("base64")}`, name: R.chance(0.05) ? "  " : R.chance(0.2) ? name.split(".")[0] : name, placeAs, ...R.some({ x: () => R.round(-300, 300), z: () => R.round(-5, 5), y: () => R.round(-1, 2), rot: () => R.round(-400, 400), height: () => R.round(-0.5, 4), clay: () => true, mimeType: () => R.pick([typeOf(name), "text/plain", "image/gif"]) }, 0.2) };
+	out.push([before, camera, args, await said(args, before, camera)]);
+}
+for (const args of [{ placeAs: "mesh" }, { source: "C:/a.png", name: "a.png", placeAs: "cutout" }, { source: "data:image/png;base64,AA", placeAs: "cutout" }, { source: "https://example.org/a.png", name: "a.png", placeAs: "cutout" }, { source: "data:,", name: "a", placeAs: "statue" }]) out.push([[], null, args, await said(args, [], null)]);
+fs.writeFileSync(process.argv[3], JSON.stringify({ schema: commands.get("asset.import").input, cases: out })); const no = out.filter(c => c[3].refused);
+console.log(`[ref] import: ${out.length} files brought in, ${no.length} refused: ${[...new Set(no.map(c => `${c[3].refused} ${c[3].message}`))].join(" | ")}`.slice(0, 1500));

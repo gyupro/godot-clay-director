@@ -1,0 +1,40 @@
+// Sculpts as numbers: the one-line report, the outline beside a picture (from one side, from the best of several, from several at once, with candidates), a picture's outline
+// measured, and a part moved by hand. The pictures are other sculpts' own outlines, blurred, shifted, on plain and on see-through ground, and some without anything to find.
+//   node ref_shape.mjs <src> <out.json>      License: AGPL-3.0-or-later (godot_clay).
+import fs from "node:fs"; import path from "node:path"; import { createRequire } from "node:module"; import { pathToFileURL } from "node:url"; import { rand } from "./rand.mjs"; import { sculpt } from "./files.mjs";
+const src = path.resolve(process.argv[2]), load = f => import(pathToFileURL(path.join(src, f)).href);
+const THREE = await import(pathToFileURL(createRequire(path.join(src, "scene-objects.js")).resolve("three").replace("three.cjs", "three.module.js")).href);
+const Recipe = await load("sculpt-recipe.js"), Report = await load("sculpt-report.js"), Compare = await load("sculpt-compare.js"), Views = await load("sculpt-views.js"), Edit = await load("sculpt-part-edit.js"), { SCULPT_SHAPE_SPECS } = await load("sculpt-shapes.js"), { earClip } = await load("sculpt-curve.js");
+const R = rand(4711), copy = v => JSON.parse(JSON.stringify(v ?? null)), raw = f => { try { return f(); } catch (e) { return { error: e.message }; } }, tries = f => copy(raw(f)), out = { samples: [], reports: [], ears: [], scores: [], views: [], weights: [], measures: [], edits: [] };
+const recipes = []; while (recipes.length < 90) { const n = Recipe.normalizeSculptRecipe(sculpt(R)); if (n.ok) recipes.push(n.recipe); }
+/** Another sculpt's outline as a picture: rows from the top, a coloured ground or a see-through one. */
+function picture(recipe, yaw, elevation, w, h, ground, noise) {
+	const polygons = Compare.sculptViewPolygons(recipe, { yaw, elevation }), all = polygons.flatMap(p => p.polygon), lo = [0, 1].map(k => Math.min(...all.map(p => p[k]))), hi = [0, 1].map(k => Math.max(...all.map(p => p[k]))), k = 0.8 * Math.min(w / (hi[0] - lo[0] || 1), h / (hi[1] - lo[1] || 1)), data = new Uint8Array(w * h * 4);
+	const inside = (q, x, y) => { let on = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) if ((q[i][1] > y) !== (q[j][1] > y) && x < ((q[j][0] - q[i][0]) * (y - q[i][1])) / (q[j][1] - q[i][1]) + q[i][0]) on = !on; return on; };
+	for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) { const u = (x + 0.5 - w * 0.5) / k + (lo[0] + hi[0]) / 2, v = (h * 0.5 - y - 0.5) / k + (lo[1] + hi[1]) / 2, on = polygons.some(p => p.polygon.length > 2 && inside(p.polygon, u, v)), i = (y * w + x) * 4, wobble = noise ? ((x * 31 + y * 17) % 23) - 11 : 0; data.set(on ? [200 + wobble, 90, 60, 255] : ground ? [ground[0] + wobble, ground[1], ground[2], 255] : [10, 20, 30, 0], i); }
+	return { width: w, height: h, data };
+}
+const packed = i => ({ width: i.width, height: i.height, data: Buffer.from(i.data).toString("base64") }), sheet = r => (r?.sheet ? { ...r, sheet: packed(r.sheet) } : r), told = r => (r.error ? r : { result: sheet(r.result), ...(r.ranked ? { ranked: r.ranked.map(x => Compare.rankingRow(x, r.result)), refused: r.refused } : {}) });
+for (const r of recipes) { for (const part of Recipe.expandSculptParts(r)) out.samples.push([part, tries(() => SCULPT_SHAPE_SPECS[part.shape].samples(part)), tries(() => SCULPT_SHAPE_SPECS[part.shape].hole?.(part) ?? [])]); out.reports.push([r, Report.sculptBuildReport(r), Report.sculptBuildReport(r, 120), Report.sculptBuildReport(r, 40)]); }
+out.samples = out.samples.filter((_, i) => i % 2 === 0);
+for (let i = 0; i < 30; i += 1) { const n = R.int(3, 14), loop = Array.from({ length: n }, (_, k) => { const a = ((R.chance(0.5) ? k : n - k) / n) * 2 * Math.PI, d = R.num(0.1, 0.5); return [Math.cos((k / n) * 2 * Math.PI) * d + a * 0, Math.sin((k / n) * 2 * Math.PI) * d]; }); if (R.chance(0.5)) loop.reverse(); out.ears.push([loop, earClip(loop)]); }
+const change = r => { const p = R.pick(r.parts); return R.pick([[{ set: p.id, size: p.size.map(v => +(v * R.num(0.6, 1.5)).toFixed(3)) }], [{ set: p.id, position: [R.round(-0.3, 0.3), R.round(0, 0.5), 0] }], [{ remove: "nobody" }], [{ add: { id: "more", shape: "blob", size: [0.3, 0.3, 0.3], position: [0, 0.6, 0] } }]]); };
+const other = r => (R.chance(0.6) ? r : R.pick(recipes)), sized = () => R.pick([[120, 90], [90, 130], [300, 200], [64, 64]]), ground = () => R.pick([[240, 240, 235], [20, 40, 30], null]);
+for (let i = 0; i < 22; i += 1) {
+	const r = R.pick(recipes), yaw = R.pick([0, 0, 30, -90, 180, 12.5]), up = R.pick([0, 0, 20]), image = i === 20 ? picture(r, 0, 0, 80, 80, [200, 90, 60], false) : i === 21 ? { width: 40, height: 40, data: new Uint8Array(6400).fill(255).map((v, k) => (k % 4 < 3 && k > 200 && k < 6200 ? 0 : v)) } : picture(other(r), yaw + R.pick([0, 0, 10]), up, ...sized(), ground(), R.chance(0.3));
+	const options = { ...(i % 7 === 3 ? {} : { yaw }), elevation: up, ...(R.chance(0.4) ? { candidates: Array.from({ length: 2 }, (_, k) => ({ label: "try " + k, edits: change(r) })) } : {}) };
+	out.scores.push([r, packed(image), options, told(raw(() => Compare.scoreSculptAgainstReference(r, image, options)))]); out.measures.push([packed(image), R.pick([12, 5]), null]); out.measures.at(-1)[2] = tries(() => Compare.measureReferenceOutline(image, { rows: out.measures.at(-1)[1] }));
+}
+for (let i = 0; i < 6; i += 1) { const r = R.pick(recipes), views = [0, 90, 180].slice(0, R.int(1, 3)).map(yaw => ({ yaw, image: picture(yaw ? other(r) : r, yaw, 0, ...sized(), ground(), false), ...(R.chance(0.3) ? { weight: R.pick([0, 0.5, 1]) } : {}) })), options = { elevation: 0, ...(R.chance(0.5) ? { candidates: [{ label: "a", edits: change(r) }] } : {}) }; out.views.push([r, views.map(v => ({ ...v, image: packed(v.image) })), options, told(raw(() => Views.scoreSculptAgainstViews(r, views, options)))]); }
+for (let i = 0; i < 200; i += 1) { const views = Array.from({ length: R.int(1, 5) }, () => ({ yaw: R.pick([0, 45, 46, 90, -90, 135, 134, 180, -170, 360, 725, R.round(-400, 400, 1)]), heightToWidth: R.round(0.4, 3), ...(R.chance(0.3) ? { weight: R.round(0, 2) } : {}) })); out.weights.push([views, Views.viewWeights(views), views.map(v => Views.viewOfYaw(v.yaw))]); }
+for (let i = 0; i < 400; i += 1) {
+	const r = R.pick(recipes), drawn = Recipe.expandSculptParts(r), p = R.pick(drawn), mirrored = p.id.endsWith(".mirror"), selected = R.chance(0.04) ? R.pick([{ partId: "nobody" }, null, {}]) : { partId: mirrored ? p.id.slice(0, -7) : p.id, mirrored }, frame = Edit.sculptPartFrame(r, selected);
+	const world = new THREE.Matrix4().compose(new THREE.Vector3(R.num(-2, 2), R.num(0, 1), R.num(-2, 2)), new THREE.Quaternion().setFromEuler(new THREE.Euler(R.num(-1, 1), R.num(-3, 3), R.num(-1, 1))), new THREE.Vector3(1, 1, 1).multiplyScalar(R.pick([1, 1.7, 0.4]))), row = { recipe: r, selected, world: world.toArray(), frame: copy(frame) };
+	if (frame) {
+		const local = { position: frame.position.map(v => v + R.pick([0, 0, R.num(-0.3, 0.3)])), rotation: frame.rotation.map(v => v + R.pick([0, 0, R.num(-200, 200)])), ...(R.chance(0.6) ? { scale: R.pick([[1, 1, 1], [R.num(0.5, 2), 1, R.num(0.5, 2)]]) } : {}) }, at = Edit.partWorldMatrix(world, frame, local), edit = Edit.sculptPartEdit(r, selected, local);
+		Object.assign(row, { local, at: at.toArray(), own: Edit.partWorldMatrix(world, frame).toArray(), back: Edit.partLocalFromWorld(world, frame, at), even: Edit.uniformScale(local.scale ?? [1, 2, 0.1]), edit: copy(edit), preview: Object.fromEntries(Edit.previewSculptParts(r, edit)) });
+	}
+	out.edits.push(row);
+}
+fs.writeFileSync(process.argv[3], JSON.stringify(out)); const flags = out.reports.filter(r => !r[1].includes("no floating")).length;
+console.log(`[ref] shape: ${recipes.length} sculpts (${flags} with a fault), ${out.samples.length} parts' points, ${out.scores.length} scores (${out.scores.filter(s => s[3].error).length} refused, ${out.scores.filter(s => s[3].ranked).length} with candidates), ${out.views.length} of several views, ${out.edits.length} edits (${out.edits.filter(e => e.frame && !e.edit).length} change nothing)`);

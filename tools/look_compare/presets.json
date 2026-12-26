@@ -1,0 +1,1356 @@
+{
+ "size": [
+  640,
+  360
+ ],
+ "shots": [
+  {
+   "name": "preset_clay",
+   "camera": {
+    "pos": [
+     0.6,
+     1.7,
+     4.4
+    ],
+    "look_at": [
+     0,
+     0.55,
+     0.2
+    ],
+    "mm": 35
+   },
+   "objects": [
+    {
+     "kind": "cube",
+     "id": "cube",
+     "position": [
+      -1.35,
+      0,
+      0
+     ],
+     "rot": 28,
+     "material": "clay",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "sphere",
+     "id": "sphere",
+     "position": [
+      0,
+      0,
+      0.1
+     ],
+     "material": "clay",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "cylinder",
+     "id": "cylinder",
+     "position": [
+      1.3,
+      0,
+      0
+     ],
+     "scale": [
+      0.6,
+      1.5,
+      0.6
+     ],
+     "material": "clay",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "cube",
+     "id": "cube-2",
+     "position": [
+      0.1,
+      0,
+      1.25
+     ],
+     "rot": -14,
+     "scale": [
+      1.7,
+      0.12,
+      0.4
+     ],
+     "material": "clay",
+     "color": "#c2c6c8"
+    }
+   ]
+  },
+  {
+   "name": "preset_wood",
+   "camera": {
+    "pos": [
+     0.6,
+     1.7,
+     4.4
+    ],
+    "look_at": [
+     0,
+     0.55,
+     0.2
+    ],
+    "mm": 35
+   },
+   "objects": [
+    {
+     "kind": "cube",
+     "id": "cube",
+     "position": [
+      -1.35,
+      0,
+      0
+     ],
+     "rot": 28,
+     "material": "wood",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "sphere",
+     "id": "sphere",
+     "position": [
+      0,
+      0,
+      0.1
+     ],
+     "material": "wood",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "cylinder",
+     "id": "cylinder",
+     "position": [
+      1.3,
+      0,
+      0
+     ],
+     "scale": [
+      0.6,
+      1.5,
+      0.6
+     ],
+     "material": "wood",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "cube",
+     "id": "cube-2",
+     "position": [
+      0.1,
+      0,
+      1.25
+     ],
+     "rot": -14,
+     "scale": [
+      1.7,
+      0.12,
+      0.4
+     ],
+     "material": "wood",
+     "color": "#c2c6c8"
+    }
+   ]
+  },
+  {
+   "name": "preset_straw",
+   "camera": {
+    "pos": [
+     0.6,
+     1.7,
+     4.4
+    ],
+    "look_at": [
+     0,
+     0.55,
+     0.2
+    ],
+    "mm": 35
+   },
+   "objects": [
+    {
+     "kind": "cube",
+     "id": "cube",
+     "position": [
+      -1.35,
+      0,
+      0
+     ],
+     "rot": 28,
+     "material": "straw",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "sphere",
+     "id": "sphere",
+     "position": [
+      0,
+      0,
+      0.1
+     ],
+     "material": "straw",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "cylinder",
+     "id": "cylinder",
+     "position": [
+      1.3,
+      0,
+      0
+     ],
+     "scale": [
+      0.6,
+      1.5,
+      0.6
+     ],
+     "material": "straw",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "cube",
+     "id": "cube-2",
+     "position": [
+      0.1,
+      0,
+      1.25
+     ],
+     "rot": -14,
+     "scale": [
+      1.7,
+      0.12,
+      0.4
+     ],
+     "material": "straw",
+     "color": "#c2c6c8"
+    }
+   ]
+  },
+  {
+   "name": "preset_stone",
+   "camera": {
+    "pos": [
+     0.6,
+     1.7,
+     4.4
+    ],
+    "look_at": [
+     0,
+     0.55,
+     0.2
+    ],
+    "mm": 35
+   },
+   "objects": [
+    {
+     "kind": "cube",
+     "id": "cube",
+     "position": [
+      -1.35,
+      0,
+      0
+     ],
+     "rot": 28,
+     "material": "stone",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "sphere",
+     "id": "sphere",
+     "position": [
+      0,
+      0,
+      0.1
+     ],
+     "material": "stone",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "cylinder",
+     "id": "cylinder",
+     "position": [
+      1.3,
+      0,
+      0
+     ],
+     "scale": [
+      0.6,
+      1.5,
+      0.6
+     ],
+     "material": "stone",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "cube",
+     "id": "cube-2",
+     "position": [
+      0.1,
+      0,
+      1.25
+     ],
+     "rot": -14,
+     "scale": [
+      1.7,
+      0.12,
+      0.4
+     ],
+     "material": "stone",
+     "color": "#c2c6c8"
+    }
+   ]
+  },
+  {
+   "name": "preset_brick",
+   "camera": {
+    "pos": [
+     0.6,
+     1.7,
+     4.4
+    ],
+    "look_at": [
+     0,
+     0.55,
+     0.2
+    ],
+    "mm": 35
+   },
+   "objects": [
+    {
+     "kind": "cube",
+     "id": "cube",
+     "position": [
+      -1.35,
+      0,
+      0
+     ],
+     "rot": 28,
+     "material": "brick",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "sphere",
+     "id": "sphere",
+     "position": [
+      0,
+      0,
+      0.1
+     ],
+     "material": "brick",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "cylinder",
+     "id": "cylinder",
+     "position": [
+      1.3,
+      0,
+      0
+     ],
+     "scale": [
+      0.6,
+      1.5,
+      0.6
+     ],
+     "material": "brick",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "cube",
+     "id": "cube-2",
+     "position": [
+      0.1,
+      0,
+      1.25
+     ],
+     "rot": -14,
+     "scale": [
+      1.7,
+      0.12,
+      0.4
+     ],
+     "material": "brick",
+     "color": "#c2c6c8"
+    }
+   ]
+  },
+  {
+   "name": "preset_concrete",
+   "camera": {
+    "pos": [
+     0.6,
+     1.7,
+     4.4
+    ],
+    "look_at": [
+     0,
+     0.55,
+     0.2
+    ],
+    "mm": 35
+   },
+   "objects": [
+    {
+     "kind": "cube",
+     "id": "cube",
+     "position": [
+      -1.35,
+      0,
+      0
+     ],
+     "rot": 28,
+     "material": "concrete",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "sphere",
+     "id": "sphere",
+     "position": [
+      0,
+      0,
+      0.1
+     ],
+     "material": "concrete",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "cylinder",
+     "id": "cylinder",
+     "position": [
+      1.3,
+      0,
+      0
+     ],
+     "scale": [
+      0.6,
+      1.5,
+      0.6
+     ],
+     "material": "concrete",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "cube",
+     "id": "cube-2",
+     "position": [
+      0.1,
+      0,
+      1.25
+     ],
+     "rot": -14,
+     "scale": [
+      1.7,
+      0.12,
+      0.4
+     ],
+     "material": "concrete",
+     "color": "#c2c6c8"
+    }
+   ]
+  },
+  {
+   "name": "preset_metal",
+   "camera": {
+    "pos": [
+     0.6,
+     1.7,
+     4.4
+    ],
+    "look_at": [
+     0,
+     0.55,
+     0.2
+    ],
+    "mm": 35
+   },
+   "objects": [
+    {
+     "kind": "cube",
+     "id": "cube",
+     "position": [
+      -1.35,
+      0,
+      0
+     ],
+     "rot": 28,
+     "material": "metal",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "sphere",
+     "id": "sphere",
+     "position": [
+      0,
+      0,
+      0.1
+     ],
+     "material": "metal",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "cylinder",
+     "id": "cylinder",
+     "position": [
+      1.3,
+      0,
+      0
+     ],
+     "scale": [
+      0.6,
+      1.5,
+      0.6
+     ],
+     "material": "metal",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "cube",
+     "id": "cube-2",
+     "position": [
+      0.1,
+      0,
+      1.25
+     ],
+     "rot": -14,
+     "scale": [
+      1.7,
+      0.12,
+      0.4
+     ],
+     "material": "metal",
+     "color": "#c2c6c8"
+    }
+   ]
+  },
+  {
+   "name": "preset_glass",
+   "camera": {
+    "pos": [
+     0.6,
+     1.7,
+     4.4
+    ],
+    "look_at": [
+     0,
+     0.55,
+     0.2
+    ],
+    "mm": 35
+   },
+   "objects": [
+    {
+     "kind": "cube",
+     "id": "cube",
+     "position": [
+      -1.35,
+      0,
+      0
+     ],
+     "rot": 28,
+     "material": "glass",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "sphere",
+     "id": "sphere",
+     "position": [
+      0,
+      0,
+      0.1
+     ],
+     "material": "glass",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "cylinder",
+     "id": "cylinder",
+     "position": [
+      1.3,
+      0,
+      0
+     ],
+     "scale": [
+      0.6,
+      1.5,
+      0.6
+     ],
+     "material": "glass",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "cube",
+     "id": "cube-2",
+     "position": [
+      0.1,
+      0,
+      1.25
+     ],
+     "rot": -14,
+     "scale": [
+      1.7,
+      0.12,
+      0.4
+     ],
+     "material": "glass",
+     "color": "#c2c6c8"
+    }
+   ]
+  },
+  {
+   "name": "preset_ceramic",
+   "camera": {
+    "pos": [
+     0.6,
+     1.7,
+     4.4
+    ],
+    "look_at": [
+     0,
+     0.55,
+     0.2
+    ],
+    "mm": 35
+   },
+   "objects": [
+    {
+     "kind": "cube",
+     "id": "cube",
+     "position": [
+      -1.35,
+      0,
+      0
+     ],
+     "rot": 28,
+     "material": "ceramic",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "sphere",
+     "id": "sphere",
+     "position": [
+      0,
+      0,
+      0.1
+     ],
+     "material": "ceramic",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "cylinder",
+     "id": "cylinder",
+     "position": [
+      1.3,
+      0,
+      0
+     ],
+     "scale": [
+      0.6,
+      1.5,
+      0.6
+     ],
+     "material": "ceramic",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "cube",
+     "id": "cube-2",
+     "position": [
+      0.1,
+      0,
+      1.25
+     ],
+     "rot": -14,
+     "scale": [
+      1.7,
+      0.12,
+      0.4
+     ],
+     "material": "ceramic",
+     "color": "#c2c6c8"
+    }
+   ]
+  },
+  {
+   "name": "preset_plastic",
+   "camera": {
+    "pos": [
+     0.6,
+     1.7,
+     4.4
+    ],
+    "look_at": [
+     0,
+     0.55,
+     0.2
+    ],
+    "mm": 35
+   },
+   "objects": [
+    {
+     "kind": "cube",
+     "id": "cube",
+     "position": [
+      -1.35,
+      0,
+      0
+     ],
+     "rot": 28,
+     "material": "plastic",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "sphere",
+     "id": "sphere",
+     "position": [
+      0,
+      0,
+      0.1
+     ],
+     "material": "plastic",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "cylinder",
+     "id": "cylinder",
+     "position": [
+      1.3,
+      0,
+      0
+     ],
+     "scale": [
+      0.6,
+      1.5,
+      0.6
+     ],
+     "material": "plastic",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "cube",
+     "id": "cube-2",
+     "position": [
+      0.1,
+      0,
+      1.25
+     ],
+     "rot": -14,
+     "scale": [
+      1.7,
+      0.12,
+      0.4
+     ],
+     "material": "plastic",
+     "color": "#c2c6c8"
+    }
+   ]
+  },
+  {
+   "name": "preset_rubber",
+   "camera": {
+    "pos": [
+     0.6,
+     1.7,
+     4.4
+    ],
+    "look_at": [
+     0,
+     0.55,
+     0.2
+    ],
+    "mm": 35
+   },
+   "objects": [
+    {
+     "kind": "cube",
+     "id": "cube",
+     "position": [
+      -1.35,
+      0,
+      0
+     ],
+     "rot": 28,
+     "material": "rubber",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "sphere",
+     "id": "sphere",
+     "position": [
+      0,
+      0,
+      0.1
+     ],
+     "material": "rubber",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "cylinder",
+     "id": "cylinder",
+     "position": [
+      1.3,
+      0,
+      0
+     ],
+     "scale": [
+      0.6,
+      1.5,
+      0.6
+     ],
+     "material": "rubber",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "cube",
+     "id": "cube-2",
+     "position": [
+      0.1,
+      0,
+      1.25
+     ],
+     "rot": -14,
+     "scale": [
+      1.7,
+      0.12,
+      0.4
+     ],
+     "material": "rubber",
+     "color": "#c2c6c8"
+    }
+   ]
+  },
+  {
+   "name": "preset_fabric",
+   "camera": {
+    "pos": [
+     0.6,
+     1.7,
+     4.4
+    ],
+    "look_at": [
+     0,
+     0.55,
+     0.2
+    ],
+    "mm": 35
+   },
+   "objects": [
+    {
+     "kind": "cube",
+     "id": "cube",
+     "position": [
+      -1.35,
+      0,
+      0
+     ],
+     "rot": 28,
+     "material": "fabric",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "sphere",
+     "id": "sphere",
+     "position": [
+      0,
+      0,
+      0.1
+     ],
+     "material": "fabric",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "cylinder",
+     "id": "cylinder",
+     "position": [
+      1.3,
+      0,
+      0
+     ],
+     "scale": [
+      0.6,
+      1.5,
+      0.6
+     ],
+     "material": "fabric",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "cube",
+     "id": "cube-2",
+     "position": [
+      0.1,
+      0,
+      1.25
+     ],
+     "rot": -14,
+     "scale": [
+      1.7,
+      0.12,
+      0.4
+     ],
+     "material": "fabric",
+     "color": "#c2c6c8"
+    }
+   ]
+  },
+  {
+   "name": "preset_paper",
+   "camera": {
+    "pos": [
+     0.6,
+     1.7,
+     4.4
+    ],
+    "look_at": [
+     0,
+     0.55,
+     0.2
+    ],
+    "mm": 35
+   },
+   "objects": [
+    {
+     "kind": "cube",
+     "id": "cube",
+     "position": [
+      -1.35,
+      0,
+      0
+     ],
+     "rot": 28,
+     "material": "paper",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "sphere",
+     "id": "sphere",
+     "position": [
+      0,
+      0,
+      0.1
+     ],
+     "material": "paper",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "cylinder",
+     "id": "cylinder",
+     "position": [
+      1.3,
+      0,
+      0
+     ],
+     "scale": [
+      0.6,
+      1.5,
+      0.6
+     ],
+     "material": "paper",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "cube",
+     "id": "cube-2",
+     "position": [
+      0.1,
+      0,
+      1.25
+     ],
+     "rot": -14,
+     "scale": [
+      1.7,
+      0.12,
+      0.4
+     ],
+     "material": "paper",
+     "color": "#c2c6c8"
+    }
+   ]
+  },
+  {
+   "name": "preset_foliage",
+   "camera": {
+    "pos": [
+     0.6,
+     1.7,
+     4.4
+    ],
+    "look_at": [
+     0,
+     0.55,
+     0.2
+    ],
+    "mm": 35
+   },
+   "objects": [
+    {
+     "kind": "cube",
+     "id": "cube",
+     "position": [
+      -1.35,
+      0,
+      0
+     ],
+     "rot": 28,
+     "material": "foliage",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "sphere",
+     "id": "sphere",
+     "position": [
+      0,
+      0,
+      0.1
+     ],
+     "material": "foliage",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "cylinder",
+     "id": "cylinder",
+     "position": [
+      1.3,
+      0,
+      0
+     ],
+     "scale": [
+      0.6,
+      1.5,
+      0.6
+     ],
+     "material": "foliage",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "cube",
+     "id": "cube-2",
+     "position": [
+      0.1,
+      0,
+      1.25
+     ],
+     "rot": -14,
+     "scale": [
+      1.7,
+      0.12,
+      0.4
+     ],
+     "material": "foliage",
+     "color": "#c2c6c8"
+    }
+   ]
+  },
+  {
+   "name": "finish_plastic_gloss_blue",
+   "camera": {
+    "pos": [
+     0.6,
+     1.7,
+     4.4
+    ],
+    "look_at": [
+     0,
+     0.55,
+     0.2
+    ],
+    "mm": 35
+   },
+   "objects": [
+    {
+     "kind": "cube",
+     "id": "cube",
+     "position": [
+      -1.35,
+      0,
+      0
+     ],
+     "rot": 28,
+     "material": "plastic",
+     "finish": "gloss",
+     "color": "#4a7bd9"
+    },
+    {
+     "kind": "sphere",
+     "id": "sphere",
+     "position": [
+      0,
+      0,
+      0.1
+     ],
+     "material": "plastic",
+     "finish": "gloss",
+     "color": "#4a7bd9"
+    },
+    {
+     "kind": "cylinder",
+     "id": "cylinder",
+     "position": [
+      1.3,
+      0,
+      0
+     ],
+     "scale": [
+      0.6,
+      1.5,
+      0.6
+     ],
+     "material": "plastic",
+     "finish": "gloss",
+     "color": "#4a7bd9"
+    },
+    {
+     "kind": "cube",
+     "id": "cube-2",
+     "position": [
+      0.1,
+      0,
+      1.25
+     ],
+     "rot": -14,
+     "scale": [
+      1.7,
+      0.12,
+      0.4
+     ],
+     "material": "plastic",
+     "finish": "gloss",
+     "color": "#4a7bd9"
+    }
+   ]
+  },
+  {
+   "name": "finish_metal_gloss",
+   "camera": {
+    "pos": [
+     0.6,
+     1.7,
+     4.4
+    ],
+    "look_at": [
+     0,
+     0.55,
+     0.2
+    ],
+    "mm": 35
+   },
+   "objects": [
+    {
+     "kind": "cube",
+     "id": "cube",
+     "position": [
+      -1.35,
+      0,
+      0
+     ],
+     "rot": 28,
+     "material": "metal",
+     "finish": "gloss",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "sphere",
+     "id": "sphere",
+     "position": [
+      0,
+      0,
+      0.1
+     ],
+     "material": "metal",
+     "finish": "gloss",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "cylinder",
+     "id": "cylinder",
+     "position": [
+      1.3,
+      0,
+      0
+     ],
+     "scale": [
+      0.6,
+      1.5,
+      0.6
+     ],
+     "material": "metal",
+     "finish": "gloss",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "cube",
+     "id": "cube-2",
+     "position": [
+      0.1,
+      0,
+      1.25
+     ],
+     "rot": -14,
+     "scale": [
+      1.7,
+      0.12,
+      0.4
+     ],
+     "material": "metal",
+     "finish": "gloss",
+     "color": "#c2c6c8"
+    }
+   ]
+  },
+  {
+   "name": "finish_glass_matte",
+   "camera": {
+    "pos": [
+     0.6,
+     1.7,
+     4.4
+    ],
+    "look_at": [
+     0,
+     0.55,
+     0.2
+    ],
+    "mm": 35
+   },
+   "objects": [
+    {
+     "kind": "cube",
+     "id": "cube",
+     "position": [
+      -1.35,
+      0,
+      0
+     ],
+     "rot": 28,
+     "material": "glass",
+     "finish": "matte",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "sphere",
+     "id": "sphere",
+     "position": [
+      0,
+      0,
+      0.1
+     ],
+     "material": "glass",
+     "finish": "matte",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "cylinder",
+     "id": "cylinder",
+     "position": [
+      1.3,
+      0,
+      0
+     ],
+     "scale": [
+      0.6,
+      1.5,
+      0.6
+     ],
+     "material": "glass",
+     "finish": "matte",
+     "color": "#c2c6c8"
+    },
+    {
+     "kind": "cube",
+     "id": "cube-2",
+     "position": [
+      0.1,
+      0,
+      1.25
+     ],
+     "rot": -14,
+     "scale": [
+      1.7,
+      0.12,
+      0.4
+     ],
+     "material": "glass",
+     "finish": "matte",
+     "color": "#c2c6c8"
+    }
+   ]
+  },
+  {
+   "name": "finish_wood_satin_red",
+   "camera": {
+    "pos": [
+     0.6,
+     1.7,
+     4.4
+    ],
+    "look_at": [
+     0,
+     0.55,
+     0.2
+    ],
+    "mm": 35
+   },
+   "objects": [
+    {
+     "kind": "cube",
+     "id": "cube",
+     "position": [
+      -1.35,
+      0,
+      0
+     ],
+     "rot": 28,
+     "material": "wood",
+     "finish": "satin",
+     "color": "#c24a3b"
+    },
+    {
+     "kind": "sphere",
+     "id": "sphere",
+     "position": [
+      0,
+      0,
+      0.1
+     ],
+     "material": "wood",
+     "finish": "satin",
+     "color": "#c24a3b"
+    },
+    {
+     "kind": "cylinder",
+     "id": "cylinder",
+     "position": [
+      1.3,
+      0,
+      0
+     ],
+     "scale": [
+      0.6,
+      1.5,
+      0.6
+     ],
+     "material": "wood",
+     "finish": "satin",
+     "color": "#c24a3b"
+    },
+    {
+     "kind": "cube",
+     "id": "cube-2",
+     "position": [
+      0.1,
+      0,
+      1.25
+     ],
+     "rot": -14,
+     "scale": [
+      1.7,
+      0.12,
+      0.4
+     ],
+     "material": "wood",
+     "finish": "satin",
+     "color": "#c24a3b"
+    }
+   ]
+  }
+ ]
+}

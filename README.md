@@ -1,0 +1,101 @@
+# Clay Director
+
+Fast clay previs in Godot 4, made for AI agents. &nbsp; **English** · [한국어](README.ko.md)
+
+## Why this is open
+
+Godot is easy for an AI to understand: scenes, scripts and settings are all plain text. It is also quick to work with: it starts in seconds, checks run without a window, and pictures come from the graphics card in real time.
+
+This code is open so that we can build a **fast clay** on top of that. "Clay" here means what [CozyClay](https://github.com/HaD0Yun/CozyClay) does: plain figures, a set, lights and a film camera, to see a shot before it is made. You tell an AI what happens in the shot, it writes a short text file, and a simple scene is there to look at in less than a minute.
+
+## Examples beside CozyClay
+
+Left: CozyClay's own pictures, loaded from its repository and package. Right: ours, built again from looking at theirs. Work in progress.
+
+| CozyClay | Clay Director |
+|---|---|
+| **Town square**<br><img src="https://raw.githubusercontent.com/HaD0Yun/CozyClay/v3.3.10/docs/images/readme/step-shoot.gif" width="355" alt="CozyClay: town square"> | [demo/cozy/town_shoot](demo/cozy/town_shoot/film.gd)<br><img src="docs/img/cozy/town.jpg" width="355" alt="Clay Director: town square"><br>The set is done, the people are missing |
+| **Truck at night**<br><img src="https://cdn.jsdelivr.net/npm/cozyclay@3.2.2/dist/media/truck-greybox-poster.jpg" width="355" alt="CozyClay: truck at night"> | [demo/cozy/truck](demo/cozy/truck/film.gd)<br><img src="docs/img/cozy/truck.jpg" width="355" alt="Clay Director: truck at night"><br>Rough: no smoke yet, a hand misses the wheel, the fall at the end goes through the floor |
+| **Pillar jump**<br><img src="https://cdn.jsdelivr.net/npm/cozyclay@3.2.2/dist/media/cozyclay-seedance-vs-greybox-poster.jpg" width="355" alt="CozyClay: pillar jump"> | [demo/cozy/pillar_jump](demo/cozy/pillar_jump/film.gd)<br><img src="docs/img/cozy/pillars.jpg" width="355" alt="Clay Director: pillar jump"> |
+| **Park by a stream**<br><img src="https://raw.githubusercontent.com/HaD0Yun/CozyClay/v3.3.10/docs/images/readme/scene-stones.gif" width="355" alt="CozyClay: stepping stones"> | [demo/cozy/park](demo/cozy/park/film.gd)<br><img src="docs/img/cozy/park.gif" width="355" alt="Clay Director: park by a stream"><br>Same style, a simpler scene: nobody crosses the stones yet |
+
+The photo-like halves in CozyClay's pictures come from a video AI (Seedance) that was given the clay film. We have not made that part.
+
+## What it does
+
+- **Figures** that stand, walk, sit, reach, take and carry things, jump. You write where and when; the engine works out the steps and checks for sliding feet, bent elbows and hands that miss.
+- **Camera**: dolly, follow, rail, handheld shake, lenses in mm, cuts.
+- **Sets**: trees, houses, shops, streets, water, lamps, smoke, clay and cartoon looks.
+- **Rigging**: bones, automatic weights, constraints, IK, layers, GLB in and out.
+- **Shots out**: shot list, cut list (OTIO), USD camera, depth, reference clips and prompts for video AIs.
+
+![materials and figures](docs/img/look.jpg)
+
+Times on a GeForce RTX 3050 6 GB, Windows 10, Godot 4.7.2, program start included:
+
+| Job | Time |
+|---|---|
+| Camera framing as numbers, no picture | about 3 s |
+| An 11 s movement (walk up, take a torch, walk out), worked out and checked | about 15 s |
+| 3 pictures at 960x540 | about 11 s |
+| The park example, very first run: 9 pictures at 640x360 | about 42 s |
+
+There is no side-by-side timing against Blender yet. For final, photo-like quality Blender is the better tool.
+
+## Start
+
+You need [Godot 4.4 or later](https://godotengine.org/download) (checked with 4.7.2), Git Bash on Windows, and [ffmpeg](https://ffmpeg.org/) for mp4 files.
+
+```bash
+git clone https://github.com/gyupro/godot-clay-director.git
+cd godot-clay-director
+cp clay.env.example .clay.env                   # open it and write where your Godot is
+
+bash demo/cozy/run.sh park check                # numbers only, no graphics card
+bash demo/cozy/run.sh park draw                 # pictures: out/cc/park/draw.png
+bash demo/cozy/run.sh park film                 # out/cc/park/park.mp4
+```
+
+The other films: `town_shoot`, `town_stage`, `town_move`, `truck`, `pillar_jump`.
+
+To use it in your own project, copy the folder `addons/godot_clay`.
+
+## With an AI agent
+
+Open this folder in Claude Code or a similar agent and say, for example:
+
+> Read AGENTS.md and demo/cozy/kit/README.md. Copy demo/cozy/park and let the child walk to the grown-up instead. Check the numbers first, then show me pictures.
+
+## What does not work yet
+
+- Walking is usable, but the head glides, the shoulders hardly move, and a raised hand sometimes freezes.
+- Figures only, no people with faces.
+- Only checked on Windows with Direct3D 12. Linux, macOS and Vulkan are untested.
+- Command line and text files only: no editor and no MCP server. CozyClay has both, and runs in a browser.
+- Working out a hard movement can take minutes (the truck driver, for example).
+- `docs/reference.md`, the full manual, is in Korean.
+
+The whole list is in [TODO.md](TODO.md).
+
+## Goal
+
+Say "film this scene", and an AI finishes it with natural movement, in minutes, without anybody touching a mouse.
+
+## Join in
+
+Pick something from [TODO.md](TODO.md), open an issue so that nobody does it twice, and send a pull request. You may use an AI agent; please look at the result yourself first. Telling us which frame looks wrong, or trying it on another computer, helps just as much.
+
+## Documents
+
+| | |
+|---|---|
+| [demo/cozy/kit/README.md](demo/cozy/kit/README.md) | how to write a film |
+| [AGENTS.md](AGENTS.md) | for AI agents: order of work, recipes, traps |
+| [docs/acting.md](docs/acting.md) | bodies written in code: walks, looks, gestures |
+| [docs/reference.md](docs/reference.md) | everything in detail (Korean) |
+
+`bash tests/run_all.sh --no-gpu` runs the checks. Those that compare with the original need Node and an installed CozyClay.
+
+## License
+
+[AGPL-3.0-or-later](LICENSE), because it contains code ported from [CozyClay](https://github.com/HaD0Yun/CozyClay) (AGPL-3.0-or-later). What you send in goes under the same license. Everything else that was used is named in [THIRD_PARTY.md](THIRD_PARTY.md). This project is not connected with CozyClay, Godot or Blender.

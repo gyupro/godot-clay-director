@@ -1,0 +1,18 @@
+{
+  "note": "Walks off, turns a quarter to the left while walking, and stops.",
+  "model": "x-bot-tpose",
+  "scene": [],
+  "spec": {
+    "schema": "cozyclay.motion-spec.v1",
+    "fps": 24,
+    "frames": "auto",
+    "use": [
+      {"skill": "standIdle", "f0": 0, "args": {"at": [0, 0], "heading": 0}},
+      {"skill": "walkTo", "f0": 10, "args": {"steps": 8, "step": 0.55, "heading": [0, 90], "turnDistance": 1.8}}
+    ],
+    "goals": [
+      {"name": "has turned and walked on", "moved": "joint:Hips", "by": 2.4, "at": [10, 200]}
+    ],
+    "label": "walk with a turn"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "note": "Lifts both arms over the head, holds them there, lets them down.",
+  "model": "x-bot-tpose",
+  "scene": [],
+  "spec": {
+    "schema": "cozyclay.motion-spec.v1",
+    "fps": 24,
+    "frames": 120,
+    "use": [
+      {"skill": "standIdle", "f0": 0, "args": {"at": [0, 0], "heading": 0}}
+    ],
+    "keys": [
+      {"f": 12, "set": {"aswing_l": 0, "aswing_r": 0, "abend_l": 10, "abend_r": 10, "head_pitch": 0, "arm_hang": 1}},
+      {"f": 46, "set": {"aswing_l": 165, "aswing_r": 165, "abend_l": 14, "abend_r": 14, "head_pitch": -14, "arm_hang": 0}},
+      {"f": 70, "set": {"aswing_l": 165, "aswing_r": 165, "abend_l": 14, "abend_r": 14, "head_pitch": -14, "arm_hang": 0}},
+      {"f": 104, "set": {"aswing_l": 0, "aswing_r": 0, "abend_l": 10, "abend_r": 10, "head_pitch": 0, "arm_hang": 1}}
+    ],
+    "goals": [
+      {"name": "left hand over the head", "above": ["joint:LeftHand", "joint:HeadTop_End"], "at": [50, 68]},
+      {"name": "right hand over the head", "above": ["joint:RightHand", "joint:HeadTop_End"], "at": [50, 68]}
+    ],
+    "label": "lift both arms"
+  }
+}

@@ -1,0 +1,20 @@
+; Engine configuration file.
+; godot_clay: the camera addon (addons/godot_clay) plus a small demo scene. Open in Godot 4 and press F5.
+
+config_version=5
+
+[application]
+
+config/name="godot_clay"
+config/description="Deterministic keyed camera moves, follow cam and dolly rail for Godot 4, ported from CozyClay (AGPL-3.0-or-later)."
+run/main_scene="res://demo/demo.tscn"
+config/features=PackedStringArray("4.4", "Forward Plus")
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+
+[rendering]
+
+anti_aliasing/quality/msaa_3d=2

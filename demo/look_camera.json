@@ -1,0 +1,9 @@
+{
+  "_doc": "godot_clay sample camera for demo/look_demo.tscn: a slow push over the preset table toward the mannequin. Format: docs/reference.md.",
+  "camera": [
+    {"from": 0, "to": 120, "mode": "keys", "interp": "dolly", "ease": "inout", "keys": [
+      {"f": 0, "pos": [0.2, 5.2, 11.8], "aim": [0, 0.3, -0.2], "mm": 35},
+      {"f": 119, "pos": [1.4, 1.7, 7.0], "aim": [-0.7, 0.9, 1.6], "mm": 40}
+    ]}
+  ]
+}
