@@ -3,6 +3,7 @@ extends RefCounted
 ## Ported from CozyClay 3.3.10 src/motion3/qa/relaxed.js (AGPL-3.0-or-later).
 
 const JS := preload("res://addons/godot_clay/motion3/js.gd")
+const Sk := preload("res://addons/godot_clay/motion3/compiler/skeleton.gd")
 const Motion := preload("res://addons/godot_clay/motion3/compiler/motion.gd")
 const G := preload("res://addons/godot_clay/motion3/qa/geometry.gd")
 const Ground := preload("res://addons/godot_clay/motion3/qa/ground.gd")
@@ -32,13 +33,20 @@ static func _limits_line(limits: Dictionary) -> String:
 static func _read_support(m: Motion, sp: Dictionary) -> Dictionary:
 	var part: String = sp.get("part", "hips"); var tol: float = sp.get("tol", SUPPORT_TOL); var out := {"part": part, "tol": tol, "nearest": INF, "ever": false, "seen": false, "frames": []}
 	var hand := part in ["hand_l", "hand_r"]; var keep := func(p: String) -> bool: return p == part or (hand and p == "fingers_" + part.right(1))
+	var core := Floor.core_skin(m.sk, Floor.COARSE); var parts := PackedInt32Array(); var sides := PackedInt32Array()
+	if core:
+		var skin: Array = Floor.body_skin(m.sk, Floor.COARSE)
+		for i in skin.size(): if keep.call(skin[i].part): parts.append(i)
+		for i in 2: if keep.call(["fingers_l", "fingers_r"][i]): sides.append(i)
 	for i in m.frames.size():
 		var box: Variant = Ground.objects(m, i).get(sp.object)
 		if box == null or box.get("half") == null: continue
 		out.seen = true
 		var gap := Style.capsule_gap(m, i, part, box); var claimed := gap < tol
 		if not claimed and (out.ever or gap > Support.NEAR + SKIN_OUT): continue
-		var d := [INF]; var near := Floor.visit_skin(m.sk, m.frames[i].s, func(_p: String, p: Vector3, r: float) -> bool: d[0] = minf(d[0], G.sd_box(p, box) - r); return d[0] < Support.NEAR, keep)
+		var d := [INF]; var near: bool; var s := m.frames[i].s as Sk.State
+		if core: d[0] = core.gap(s.P, s.R, parts, sides, Ground.pack([{"box": box, "c": Vector3.ZERO, "r": 0.0}]), Support.NEAR); near = d[0] < Support.NEAR
+		else: near = Floor.visit_skin(m.sk, s, func(_p: String, p: Vector3, r: float) -> bool: d[0] = minf(d[0], G.sd_box(p, box) - r); return d[0] < Support.NEAR, keep)
 		out.nearest = minf(out.nearest, d[0]); out.ever = out.ever or near
 		if claimed: out.frames.append({"f": i, "near": near, "d": d[0]})
 	return out

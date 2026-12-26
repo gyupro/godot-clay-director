@@ -6,6 +6,7 @@ extends RefCounted
 
 const V := preload("res://addons/godot_clay/motion3/v64.gd")
 const JS := preload("res://addons/godot_clay/motion3/js.gd")
+const Native := preload("res://addons/godot_clay/native/native.gd")
 const Sk := preload("res://addons/godot_clay/motion3/compiler/skeleton.gd")
 const Motion := preload("res://addons/godot_clay/motion3/compiler/motion.gd")
 const Compile := preload("res://addons/godot_clay/motion3/compiler/compile.gd")
@@ -63,11 +64,16 @@ static func _elbow(body: Body.Body, sk: Sk, s: Sk.State, k: String, deg: float, 
 
 ## What every turn costs on index i, or an empty array on a frame that needs none.
 static func _costs(m: Motion, body: Body.Body, k: String, i: int) -> PackedFloat64Array:
-	var fr: Dictionary = m.frames[i]; var s: Sk.State = fr.s; var tw := Pose.turn_weight(fr.c.get("armw_" + k, 0.0)); var cur: float = m.swivel[k].get(m.f0 + i, 0.0) * tw; var out := PackedFloat64Array()
-	if cur == 0.0 and _elbow(body, m.sk, s, k, 0.0, [])[0] <= ALLOW: return out
+	var fr: Dictionary = m.frames[i]; var s: Sk.State = fr.s; var tw := Pose.turn_weight(fr.c.get("armw_" + k, 0.0)); var cur: float = m.swivel[k].get(m.f0 + i, 0.0) * tw; var out := PackedFloat64Array(); var core := Body.core_of(body); var arm := PackedInt32Array()
+	if core:
+		for n: String in ["Arm", "ForeArm", "Hand"]: arm.append(m.sk.index[Pose.SIDES[k] + n])
+		if cur == 0.0 and core.elbow_costs(s.P, s.R, Body.centres(core, s), arm, 0.0, 0.0, 0.0, PackedVector3Array(), 0.0, 0.0, 0)[0] <= ALLOW: return out
+	elif cur == 0.0 and _elbow(body, m.sk, s, k, 0.0, [])[0] <= ALLOW: return out
 	# only the boxes the arm can reach on this frame
 	var top := s.P[m.sk.index[Pose.SIDES[k] + "Arm"]]; var reach := Anchors.arm_reach(m.sk, k) + 0.15; var boxes := Ground.spheres(m, i).filter(func(o: Dictionary) -> bool: return (o.c - top).length() - o.r < reach)
-	var base := _elbow(body, m.sk, s, k, -cur, boxes)[1]; var wing := _wing_min(m, i, Pose.SIDES[k])
+	var wing := _wing_min(m, i, Pose.SIDES[k])
+	if core: return core.elbow_costs(s.P, s.R, Body.centres(core, s), arm, cur, tw, wing, Ground.pack(boxes), _radius(m.sk, "uarm_" + k), _radius(m.sk, "farm_" + k), TURNS)
+	var base := _elbow(body, m.sk, s, k, -cur, boxes)[1]
 	for j in TURNS:
 		var x := _elbow(body, m.sk, s, k, _deg(j) * tw - cur, boxes); var cm := maxf(0.0, x[0] - ALLOW) * 100.0
 		# a box the arm was already in without a turn is QA's to report, not this plan's to avoid
@@ -79,6 +85,8 @@ static func _costs(m: Motion, body: Body.Body, k: String, i: int) -> PackedFloat
 static func _plan(m: Motion, body: Body.Body, k: String) -> PackedFloat64Array:
 	var n := m.frames.size(); var cost := range(n).map(func(i: int) -> PackedFloat64Array: return _costs(m, body, k, i)); var out := PackedFloat64Array(); var zero := 9; var reach := STEP_TURN / 10
 	if cost.all(func(c: PackedFloat64Array) -> bool: return c.is_empty()): return out
+	var core := Native.core()
+	if core: return core.elbow_path(cost, TURNS, zero, reach)
 	# a frame that needs no turn has none; the take may start already turned
 	var acc := PackedFloat64Array(); acc.resize(TURNS); var back := []; var path := PackedFloat64Array(); path.resize(n)
 	for i in n:
@@ -99,13 +107,15 @@ static func _plan(m: Motion, body: Body.Body, k: String) -> PackedFloat64Array:
 static func _pushes(m: Motion, body: Body.Body, k: String, stats: Dictionary) -> Array:
 	var x := m.sk.index; var out := []; var side: String = Pose.SIDES[k]; var face := {}; var allow: Variant = m.spec.get("checks", {}).get("allow")
 	for j: String in ["Head", "Neck", "HeadTop_End"]: if x.has(j): face[x[j]] = true
+	var bones := PackedInt32Array([x[side + "Hand"], x[side + "ForeArm"]])
 	for i in m.frames.size():
 		out.append(null)
 		# a hand on a measured target stays where its goal needs it; on its way there the push fades with the target's weight
 		var fr: Dictionary = m.frames[i]; var s: Sk.State = fr.s; var free := 1.0 - Compile.fit_weight(m.spec, fr.c, k); var most := 0.0; var hit := {}; var on := -1
 		if free < 0.05: continue
-		for b: int in [x[side + "Hand"], x[side + "ForeArm"]]:
-			var h := Body.limb_depth(body, m.sk, s, b)
+		var hits := Body.limb_depths(body, m.sk, s, bones)
+		for j in 2:
+			var b := bones[j]; var h: Dictionary = hits[j]
 			if h.into < 0 or face.has(h.into): continue
 			var own: Variant = Checks.allowance(allow, Floor.region_of(m.sk, b), Floor.region_of(m.sk, h.into)); var past: float = h.depth - maxf(minf(TOUCH, own if own != null else 0.0), ALLOW)
 			if past > most: most = past; hit = h; on = b

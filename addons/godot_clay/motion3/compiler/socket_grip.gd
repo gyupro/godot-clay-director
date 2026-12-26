@@ -69,27 +69,34 @@ static func socket_hand(m: Motion, s: Sk.State, side: String, k: String, c: Dict
 	# a support hold's arm is placed as a flat palm's; its fingers turn down the face after
 	var type: String = implicit.type if implicit != null else m.spec.anchors[name].grasp; var base := Sockets.socket_palm(side, w, "palm" if type == "support" else type, fwd, yaw)
 	var measure := func(st: Sk.State) -> Dictionary: return {"pos": effector.call(st), "R": L.palm_axes(sk, st, side)}
-	var now: Dictionary = measure.call(s)
-	var strain := func(r: Basis) -> float: var t := Hold.Aim.new(sk, s, side, {"pos": point, "R": r}, now, 1.0, "palm"); return AO.swivel(sk, s, side, t.goal, t.wrist_at(t.goal), t.plane, AO.ELBOW_REST).cost
-	# free to roll about its axis: the roll the arm holds most easily, pulled toward the fingers on the forearm's line; then an oblique tilt
-	var pick := func() -> Dictionary:
-		var free: bool = w.axis != null and w.from == null and type != "palm"; var turned := func(th: float) -> Basis: return M.axis_rot(base.y, rad_to_deg(th)) * base
-		var roll := softmin(func(th: float) -> float: return strain.call(turned.call(th)) + PULL * (1.0 - cos(th)), ROLLS, TEMP) if free else 0.0; var rolled: Basis = turned.call(roll); var tilt := 0.0
-		if w.axis != null and type != "palm": tilt = _mean([-TILT, -TILT / 2.0, 0.0, TILT / 2.0, TILT].map(func(x: float) -> Array: return [x, strain.call(M.axis_rot(rolled.z, x) * rolled) + SLANT * (x / TILT) * (x / TILT)]))
-		return {"R": M.axis_rot(rolled.z, tilt) * rolled, "roll": roll, "tilt": tilt}
-	var planned := _planned_grasp(m, name, k, f, pick); var r: Basis = planned.R
+	var now: Dictionary = measure.call(s); var rig := L.rig_of(sk)
+	var tilts: bool = w.axis != null and type != "palm"; var planned := _planned_grasp(m, name, k, f, func() -> Dictionary: return easiest(sk, s, side, point, now, base, tilts and w.from == null, tilts)); var r: Basis = planned.R; var need := {"twist": 0.0, "flex": 0.0, "dev": 0.0}
+	if rig and type != "support": var got := Hold.taken(rig, s, side, {"pos": point, "R": r}, now, on.w, "palm", ITER, "ask"); _told(diag, k, on, {"twist": got[2], "flex": got[3], "dev": got[4]}, planned, plain, s.R[h]); return
 	var aim := Hold.Aim.new(sk, s, side, {"pos": point, "R": r}, now, on.w, "palm")
 	var arm := AO.swivel(sk, s, side, aim.goal, aim.wrist_at(aim.goal), aim.plane, AO.ELBOW_REST, {"w": on.w})
 	if type == "support":
 		L.two_bone(sk, s, a, fa, h, aim.wrist_at(aim.goal), arm.pole, AO.ELBOW_REST, "elbow")
 		r = _toward_down(sk, s, side, Sockets.socket_palm(side, w, type, fwd, yaw), point, measure)
 		aim = Hold.Aim.new(sk, s, side, {"pos": point, "R": r}, measure.call(s), on.w, "palm")
-	var need := {"twist": 0.0, "flex": 0.0, "dev": 0.0}
 	for i in ITER:
 		L.two_bone(sk, s, a, fa, h, aim.wrist_at(s.R[h] if i else aim.goal), arm.pole, AO.ELBOW_REST, "elbow")
 		need = Hold.orient(sk, s, side, h, fa, aim.goal)
+	_told(diag, k, on, need, planned, plain, s.R[h])
+
+## The palm frame {R, roll, tilt} about `base` with the grasp at `point`: free to roll about its axis, the roll the arm holds most easily, pulled toward the
+## fingers on the forearm's line; then an oblique tilt.
+static func easiest(sk: Sk, s: Sk.State, side: String, point: Vector3, now: Dictionary, base: Basis, rolls: bool, tilts: bool) -> Dictionary:
+	var rig := L.rig_of(sk)
+	if rig: var got: Array = rig.pick(s.P, s.R, L.SIDE[side], point, now.pos, now.R, base, rolls, tilts); return {"R": got[0], "roll": got[1], "tilt": got[2]}
+	var strain := func(r: Basis) -> float: var t := Hold.Aim.new(sk, s, side, {"pos": point, "R": r}, now, 1.0, "palm"); return AO.swivel(sk, s, side, t.goal, t.wrist_at(t.goal), t.plane, AO.ELBOW_REST).cost
+	var turned := func(th: float) -> Basis: return M.axis_rot(base.y, rad_to_deg(th)) * base
+	var roll := softmin(func(th: float) -> float: return strain.call(turned.call(th)) + PULL * (1.0 - cos(th)), ROLLS, TEMP) if rolls else 0.0; var rolled: Basis = turned.call(roll); var tilt := 0.0
+	if tilts: tilt = _mean([-TILT, -TILT / 2.0, 0.0, TILT / 2.0, TILT].map(func(x: float) -> Array: return [x, strain.call(M.axis_rot(rolled.z, x) * rolled) + SLANT * (x / TILT) * (x / TILT)]))
+	return {"R": M.axis_rot(rolled.z, tilt) * rolled, "roll": roll, "tilt": tilt}
+
+static func _told(diag: Dictionary, k: String, on: Dictionary, need: Dictionary, planned: Dictionary, plain: Basis, hand: Basis) -> void:
 	diag["grip_" + k] = {"w": on.w, "socket": true, "twist": need.twist, "flex": need.flex, "dev": need.dev, "roll": rad_to_deg(planned.roll), "tilt": planned.tilt}
-	diag["socket_" + k] = {"rel": plain.transposed() * s.R[h]}
+	diag["socket_" + k] = {"rel": plain.transposed() * hand}
 
 ## A support hold's palm frame r with its fingers turned from the forearm's line toward straight down as far as the wrist turns comfortably.
 static func _toward_down(sk: Sk, s: Sk.State, side: String, r: Basis, point: Vector3, measure: Callable) -> Basis:

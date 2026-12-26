@@ -100,11 +100,24 @@ static func _close(sk: Sk, s: Sk.State, side: String, f: String, joints: Array, 
 		tip = _close_joint(sk, s, joints, k, axis, maxf(0.0, L.fist_curl(f, k) - curl + open), entries, weight, false)
 	return tip
 
+## The entries' shapes as the compiled part takes them: kind, r, h, half, pos and the turn's columns each.
+static func _packed(entries: Array) -> PackedFloat64Array:
+	var out := PackedFloat64Array()
+	for e: Dictionary in entries:
+		var q := Shapes.shape_of(e); var b: Basis = e.R; out.append_array([["box", "sphere", "cylinder"].find(q.kind), q.get("r", 0.0), q.get("h", 0.0)])
+		for v: Vector3 in [e.half, e.pos, b.x, b.y, b.z]: out.append_array([v.x, v.y, v.z])
+	return out
+
 ## The hand on pose s closes on grasp = {entries, stops?, weight 0..1, preset}; the fingers that reached it.
 static func close_on_shape(sk: Sk, s: Sk.State, side: String, grasp: Dictionary) -> Array[String]:
 	var touched: Array[String] = []; var held: Array = grasp.get("entries", []); var weight: float = grasp.weight; var preset: Variant = grasp.get("preset")
 	if held.is_empty() or not weight > 0: return touched
-	var entries: Array = held + (grasp.stops if grasp.get("stops") else []); var sg := -1.0 if side == "Left" else 1.0
+	var entries: Array = held + (grasp.stops if grasp.get("stops") else []); var rig := L.rig_of(sk)
+	if rig:
+		var got: Array = rig.close(s.P, s.R, L.SIDE[side], _packed(entries), held.size(), weight, preset, sk.rig_scale("hand")); s.P = got[0]
+		for i in 5: if got[1][i]: touched.append(L.FINGERS5[i])
+		return touched
+	var sg := -1.0 if side == "Left" else 1.0
 	for f: String in L.FINGERS4:
 		var joints := [1, 2, 3, 4].map(func(i: int) -> int: return sk.at("%sHand%s%d" % [side, f, i]))
 		if joints.has(-1): continue

@@ -68,6 +68,9 @@ static func _above(things: Dictionary, o: Dictionary) -> Array:
 static func route_owner(things: Dictionary, id: String) -> Dictionary:
 	if not things.has(id): return {}
 	if things[id].get("path") != null: return things[id]
+	var any := false          # most scenes move by a take alone, and this is asked for each thing at each frame
+	for o: Dictionary in things.values(): if o.get("path") != null: any = true; break
+	if not any: return {}
 	var level_now := {id: true}; var seen := {id: true}
 	while level_now.size():
 		var next := {}

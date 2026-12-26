@@ -190,7 +190,9 @@ Aim `reachGrip` at the object's side (`define.local` off its axis by about its r
 A long take with all repairs can compile for some seconds; `"fix": {"self": false}` leaves out the slowest one.
 
 Changing `addons/godot_clay/motion3/`: `bash tests/motion3/run.sh <set>` compares with the original run in Node
-(`joints hands pose channels compile qa fix spec pipeline repair rigs take figure player moves posing own tools kept texts source samples views pose_ops physics`; `own` is what CozyClay has not; `fix:2/6` runs one of six parts, `refs` writes the Node side first, without Godot).
+(`joints hands pose channels compile qa fix spec pipeline repair rigs take figure player moves posing own tools kept texts source samples views pose_ops physics native`; `own` is what CozyClay has not; `fix:2/6` runs one of six parts, `refs` writes the Node side first, without Godot).
+The slowest calculations exist a second time in Rust (`native/clay_rs`, `bash native/build.sh`; docs/reference.md "The compiled part"): the scripts work without it (`CLAY_NATIVE=0`
+switches it off), so change both or neither, and `bash tests/motion3/run.sh native` holds them together to the last bit.
 `tests/run_all.sh` runs the short ones (`joints hands pose channels take`); after a change to playback, sizes or rigs also run `rigs player moves`.
 A function kept in an object must not capture that object (`sk.cache.f = func(): sk…`): it is never freed.
 Never raise a tolerance to make it pass. A take that needs slack must be on the test's `EXPECTED` list with its measured distance.

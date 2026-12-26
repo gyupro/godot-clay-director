@@ -3,6 +3,7 @@ extends RefCounted
 ## `spacing` m, and the fingers' phalanx capsules; a rig without a fitted body is read on its joint capsules.
 ## Ported from CozyClay 3.3.10 src/motion3/qa/floor.js (AGPL-3.0-or-later).
 
+const Native := preload("res://addons/godot_clay/native/native.gd")
 const Sk := preload("res://addons/godot_clay/motion3/compiler/skeleton.gd")
 const Body := preload("res://addons/godot_clay/motion3/body.gd")
 const G := preload("res://addons/godot_clay/motion3/qa/geometry.gd")
@@ -37,8 +38,26 @@ static func body_skin(sk: Sk, spacing := SPACING) -> Variant:
 	sk.cache[key] = out
 	return out
 
+## The same points in the compiled part (native/clay_rs/src/touch.rs ClaySkin), or null without it or without a fitted body.
+static func core_skin(sk: Sk, spacing := SPACING) -> Object:
+	if Native.core() == null: return null
+	var key := "core_skin%s" % spacing
+	if not sk.cache.has(key):
+		var skin: Variant = body_skin(sk, spacing)
+		sk.cache[key] = null if skin == null else make_skin(sk, skin.map(func(e: Dictionary) -> Array: return [e.b, e.part.begins_with("hand_"), e.pts, e.reach]), ["LeftHand", "RightHand"], true)
+	return sk.cache[key]
+static func make_skin(sk: Sk, parts: Array, at: Array, fingers: bool) -> Object:
+	var k := sk.rig_scale("hand"); var hands := []
+	for side: String in ["Left", "Right"]:
+		var j := PackedInt32Array()
+		if fingers: for f: String in G.FINGER_NAMES: for i in 4: j.append(sk.at("%sHand%s%d" % [side, f, i + 1]))
+		hands.append(PackedInt32Array() if j.has(-1) else j)
+	return Native.core().touch_skin(sk.rest_world_pos.size(), parts, PackedInt32Array(at.map(func(n: String) -> int: return sk.at(n))), hands[0], hands[1], G.PHALANX * k, G.TIP_PAST * k)
+
 ## The cells within half a step of the skin moved onto it along the grid's gradient; in 64 bits, as which cube a point falls in decides.
 static func _on_skin(g: Body.Grid, step: float, spacing: float) -> PackedVector3Array:
+	var core := Native.core()
+	if core: return core.on_skin(g.data, Vector3i(g.nx, g.ny, g.nz), PackedFloat64Array(g.lo64), step, spacing)
 	var out := PackedVector3Array(); var seen := {}; var ny := g.ny; var nz := g.nz; var d := g.data; var lo := g.lo64; var x0: float = lo[0]; var y0: float = lo[1]; var z0: float = lo[2]; var half := step / 2.0
 	for i in range(1, g.nx - 1): for j in range(1, ny - 1):
 		var row := (i * ny + j) * nz
@@ -57,7 +76,11 @@ static func _driver(part: String) -> String: return part.right(1) if part.left(-
 
 ## How deep each part's skin goes under the floor: {part: depth}, negative above it; parts that cannot be deeper than `past` are left out.
 static func floor_depths(sk: Sk, s: Sk.State, past := -INF) -> Dictionary:
-	var deep := {}; var skin: Variant = body_skin(sk)
+	var deep := {}; var skin: Variant = body_skin(sk); var core := core_skin(sk)
+	if core:
+		var got: PackedFloat64Array = core.depths(s.P, s.R, past, 0.3 * sk.rig_scale("hand")); var n := got.size() - 2
+		for i in got.size(): if not is_nan(got[i]): var part: String = skin[i].part if i < n else ["fingers_l", "fingers_r"][i - n]; deep[part] = maxf(deep.get(part, -INF), got[i])
+		return deep
 	if skin != null:
 		for e: Dictionary in skin:
 			var o := s.P[e.b]

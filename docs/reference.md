@@ -551,6 +551,26 @@ player.apply(48)                                           # 48프레임의 자�
 - 자기 뼈대를 가진 모델은 `Player.import_character(node, "이름")` 으로 들여옵니다. Mixamo, Unreal 5, VRM, Unity 휴머노이드, Rigify, CC4, Daz Genesis 8·9의 뼈 이름을 알아보고, 크기와 비율을 재서 그 몸에 맞게 계산합니다. 돌려받은 `model` 을 스펙의 `model` 에 씁니다. 몰라보는 이름은 `{"humanoid": {"Hips": "내_골반", ...}}` 로 알려 줍니다.
 - 장면 하나로 쓰려면 `motion3/motion_stage.tscn` 에 `spec_file` 만 넣으면 됩니다 (`demo/motion3_demo.tscn`).
 
+### The compiled part (optional, 3 to 8 times faster)
+
+The calculations that take most of the time (posing the body, the search for the elbow, closing fingers, how near the body comes to itself and to things,
+the curves of a walk) exist twice: in GDScript, and in Rust under `native/clay_rs`. **Everything works without the Rust part**: where the library is
+missing or was built for other scripts, the same numbers are worked out in GDScript, only slower. Both ways give the same movement to the last bit.
+
+```bash
+bash native/build.sh -j 4             # needs Rust (https://rustup.rs); about a minute; close every Godot that runs this project first
+bash tests/motion3/run.sh native      # both ways against each other; says so and stops where nothing is built
+CLAY_NATIVE=0 godot --headless ...    # this run without the library
+```
+
+- `build.sh` puts one file for the computer it runs on beside `addons/godot_clay/native/native.gd` and nothing else has to be set. Built and tested on Windows
+  only; Linux and macOS are written down in `clay_rs.gdextension` but were never tried. The library is not in the repository.
+- In a script: `preload("res://addons/godot_clay/native/native.gd").core() != null` says whether it is in use.
+- Seconds for one take, first run, on a busy computer (all in GDScript as it was before / GDScript now / with the library / CozyClay 3.3.10 in Node):
+  `walk_turn` 2.6 / 1.9 / 0.46 / 0.87, `sit_stand` 2.2 / 2.2 / 0.31 / 0.39. The five takes of the film `truck`: 66 / 36 / 11 (no counterpart in Node).
+- Changing one of these calculations means changing both. `native.gd` and `native/clay_rs/src/lib.rs` carry the same `VERSION`: raise it in both when
+  what is handed over changes, so that an old library is left alone.
+
 ### 다 만든 모션 고치기
 
 | 파일 | 하는 일 |

@@ -16,8 +16,9 @@
 - [ ] Turning on the spot: chest and hips turn as one piece
 - [ ] Hands that go with talk are about half as fast as real ones; the trunk never rests
 - [ ] Fast swings (a sword, a bat) look stiff
-- [ ] Work movements out faster: only what changed, on several CPU threads, wrong input refused early
-- [ ] Self-repair of a hard movement can take minutes
+- [ ] Loading the scripts takes 7 to 12 seconds at every start
+- [ ] Work out only what changed in a movement; refuse wrong input early
+- [ ] Build the Rust part on Linux and macOS
 
 **Looks**
 
@@ -54,8 +55,9 @@
 - [ ] 제자리에서 돌 때 가슴과 골반이 한 덩어리로 돎
 - [ ] 말할 때 손이 실제의 절반쯤으로 느리고, 몸통은 쉬지 않고 흔들림
 - [ ] 칼이나 방망이처럼 빠르게 휘두르는 동작이 뻣뻣함
-- [ ] 동작 계산 빠르게 하기: 바뀐 곳만 다시 계산, CPU 여러 개 쓰기, 틀린 입력은 일찍 거절
-- [ ] 어려운 동작은 스스로 고치는 데 몇 분씩 걸림
+- [ ] 켤 때마다 스크립트를 읽는 데 7~12초 걸림
+- [ ] 동작에서 바뀐 곳만 다시 계산하기, 틀린 입력은 일찍 거절하기
+- [ ] Rust 부분을 Linux와 macOS에서 만들어 보기
 
 **화면**
 

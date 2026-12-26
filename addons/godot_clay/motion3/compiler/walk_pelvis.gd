@@ -6,6 +6,7 @@ const JS := preload("res://addons/godot_clay/motion3/js.gd")
 const V := preload("res://addons/godot_clay/motion3/v64.gd")
 const Sk := preload("res://addons/godot_clay/motion3/compiler/skeleton.gd")
 const Ch := preload("res://addons/godot_clay/motion3/compiler/channels.gd")
+const Native := preload("res://addons/godot_clay/native/native.gd")
 const KNEE_STRIKE := 18.0
 const KNEE_LOAD := 22.0
 const KNEE_MID := 7.0
@@ -35,6 +36,23 @@ const BALL_CLEAR := 0.03
 const HEEL_FREE := 0.04
 const HEEL_LOW := 0.025
 const HOVER := 0.001
+const HIPS := ["root", "yaw", "roll"]
+
+## Channels of the walk as bake_channels makes them: neither hips nor feet flow or step, so each is a curve through its own keys and no other is needed.
+static func _baked(out: Array, n: int, read: Array) -> Dictionary:
+	var keys := JS.sorted_by(out, func(k: Dictionary) -> float: return k.f); var baked := {}
+	for ch: String in read:
+		var by := {}
+		for k: Dictionary in keys: var v: Variant = k.set.get(ch); if v != null: by[float(k.f)] = v
+		if by.is_empty(): continue
+		var x := PackedFloat64Array(by.keys()); var values := by.values()
+		baked[ch] = range(3).map(func(i: int) -> PackedFloat64Array: return Ch.keyed(x, PackedFloat64Array(values.map(func(v: Array) -> float: return v[i] if i < v.size() and v[i] != null else NAN)), n)) if values[0] is Array else Ch.keyed(x, PackedFloat64Array(values), n)
+	return baked
+const NONE: PackedFloat64Array = []
+static func _rows(ch: Dictionary, read: Array) -> Array:
+	var out := []
+	for name: String in read: out.append_array(ch[name] if ch.get(name) is Array else [ch.get(name, NONE)])
+	return out
 
 static func ease01(x: float) -> float: return JS.smoothstep01(clampf(x, 0.0, 1.0))
 static func _smoother(t: float) -> float: return t * t * t * (t * (6.0 * t - 15.0) + 10.0)
@@ -49,6 +67,8 @@ class Leg extends RefCounted:
 	var a: float; var b: float; var hip_off: Dictionary; var strike: float; var load: float; var mid: float; var toe_off: float; var power: float
 	func reach(deg: float) -> float: return sqrt(a * a + b * b + 2.0 * a * b * cos((deg * PI) / 180.0))
 	func trail(u: float) -> float: return mid + (toe_off - mid) * pow(clampf(u, 0.0, 1.0), power)
+
+	func flat() -> PackedFloat64Array: return PackedFloat64Array([a, b, strike, load, mid, toe_off, power])
 
 static func _rest(sk: Sk, joint: String) -> Array: return sk.rest64[sk.index[joint]]
 
@@ -69,7 +89,28 @@ static func _knee(leg: Leg, g: Dictionary, f: int, period: float) -> float:
 	return base + (leg.load - base) * sin(PI * u) if g.strike and u < 1 else leg.mid
 
 static func fit_pelvis(sk: Sk, out: Array, f0: int, end: int, period: float, pace: float, ground: Dictionary, start: String) -> void:
-	var leg := _leg_of(sk, period, pace); var lead := maxi(2, JS.round_i(REACH_IN * period)); var ch := Ch.bake_channels(out, end + 1); var top: float = _rest(sk, "Hips")[1] - BELOW_STAND
+	var leg := _leg_of(sk, period, pace); var lead := maxi(2, JS.round_i(REACH_IN * period)); var ch := _baked(out, end + 1, HIPS + ["foot_l", "foot_r"]); var top: float = _rest(sk, "Hips")[1] - BELOW_STAND
+	var core := Native.core(); var hips: Array = _native_pelvis(core, ch, leg, f0, end, period, top, ground) if core else []
+	if hips.is_empty(): hips = _pelvis(ch, leg, lead, f0, end, period, top, ground)
+	var xs: PackedFloat64Array = hips[0]; var y: PackedFloat64Array = hips[1]; var zs: PackedFloat64Array = hips[2]
+	# each key names the step it falls in, so a cause still points at that step of the walk
+	var steps := JS.sorted_by(out.filter(func(k: Dictionary) -> bool: return k.src is String and " step " in k.src), func(k: Dictionary) -> float: return k.f); var i := 0; var from := start
+	for f in range(f0 + 1, end):
+		while i < steps.size() and steps[i].f <= f: from = steps[i].src; i += 1
+		out.append({"f": float(f), "set": {"root": [xs[f], y[f], zs[f]]}, "src": from})
+
+static func _native_pelvis(core: Object, ch: Dictionary, leg: Leg, f0: int, end: int, period: float, top: float, ground: Dictionary) -> Array:
+	var spans := PackedFloat64Array(); var all := []; var no := [NAN, 0.0, [0.0, 0.0, 0.0]]
+	for k: String in ["l", "r"]:
+		for g: Dictionary in ground[k]:
+			var up := [g.heel, g.yw, g.flat] if g.has("heel") and g.has("flat") else no
+			spans.append_array(PackedFloat64Array([0.0 if k == "l" else 1.0, g.a, g.b, 1.0 if g.strike else 0.0, up[0], up[1], up[2][0], up[2][1], up[2][2]])); all.append(g)
+	var body := leg.flat(); body.append_array(PackedFloat64Array(leg.hip_off.l + leg.hip_off.r)); var out: Array = core.walk_pelvis(_rows(ch, HIPS + ["foot_l", "foot_r"]), spans, body, f0, end, period, top)
+	if out.size(): for i in all.size(): if not is_nan(out[3][i]): all[i].free = int(out[3][i])
+	return out
+
+## [x, y, z] of the hips per frame; a planted foot's span gets `free`, the frame they pass over it.
+static func _pelvis(ch: Dictionary, leg: Leg, lead: int, f0: int, end: int, period: float, top: float, ground: Dictionary) -> Array:
 	var xs: PackedFloat64Array = ch.root[0]; var zs: PackedFloat64Array = ch.root[2]; var gauss := PackedFloat64Array()
 	for d in range(-3 * XZ_BLUR, 3 * XZ_BLUR + 1): gauss.append(exp(-(d * d) / (2.0 * XZ_BLUR * XZ_BLUR)))
 	var edge := func(f: int) -> float: return JS.smoothstep01(minf(1.0, minf((f - f0) / EASE, (end - f) / EASE)))
@@ -101,12 +142,7 @@ static func fit_pelvis(sk: Sk, out: Array, f0: int, end: int, period: float, pac
 		var m: float = ys.min(); var sum := 0.0
 		for y: float in ys: sum += exp(-(y - m) / SOFT)
 		low[f] = ry0 + (minf(top, m - SOFT * log(sum)) - MARGIN - ry0) * edge.call(f)
-	var y := _height(low, f0, end, period, ground)
-	# each key names the step it falls in, so a cause still points at that step of the walk
-	var steps := JS.sorted_by(out.filter(func(k: Dictionary) -> bool: return k.src is String and " step " in k.src), func(k: Dictionary) -> float: return k.f); var i := 0; var from := start
-	for f in range(f0 + 1, end):
-		while i < steps.size() and steps[i].f <= f: from = steps[i].src; i += 1
-		out.append({"f": float(f), "set": {"root": [xs[f], y[f], zs[f]]}, "src": from})
+	return [xs, _height(low, f0, end, period, ground), zs]
 
 ## The hips' height under the limit `low`: a spline through a trough over each strike's loading and a peak between.
 static func _height(low: PackedFloat64Array, f0: int, end: int, period: float, ground: Dictionary) -> PackedFloat64Array:
@@ -150,10 +186,15 @@ static func _src_at(out: Array) -> Dictionary:
 
 ## The planted foot's heel rise, from the hips passing over it to lift-off, as far as the leg needs to reach.
 static func fit_trail(sk: Sk, out: Array, end: int, period: float, pace: float, ground: Dictionary) -> void:
-	var leg := _leg_of(sk, period, pace); var ch := Ch.bake_channels(out, end + 1); var from := _src_at(out)
+	var leg := _leg_of(sk, period, pace); var ch := _baked(out, end + 1, HIPS); var from := _src_at(out)
 	for k: String in ["l", "r"]:
 		for g: Dictionary in ground[k]:
 			if not g.has("free") or not is_finite(g.b) or g.b > end: continue
+			var core := Native.core()
+			if core:
+				var body := leg.flat(); body.append_array(PackedFloat64Array(leg.hip_off[k])); var rows: PackedFloat64Array = core.walk_trail(_rows(ch, HIPS), PackedFloat64Array([g.free, g.b, g.heel, g.yw] + g.ball + g.flat), body)
+				for i in rows.size() / 4: var f: int = g.free + i; out.append({"f": float(f), "set": {"foot_" + k: Array(rows.slice(4 * i, 4 * i + 3)), "fpitch_" + k: rows[4 * i + 3], "fyaw_" + k: g.yw}, "src": from.get(f)})
+				if rows.size(): continue
 			var need := []; var frames := []; var prev := 0.0
 			for f in range(g.free, int(g.b) + 1):
 				var hip := _hip_at(ch, f, leg.hip_off[k]); var want := leg.reach(leg.trail((f - g.heel) / maxf(1.0, g.b - g.heel)))
@@ -207,7 +248,7 @@ static func _shank_tilt(hip: Array, ankle: Array, fw: Array, a: float, b: float)
 ## Each swing on a clamped cubic spline from the lift-off through the walk's swing keys into the strike; with sk (the last pass)
 ## the foot's pitch follows the shank too.
 static func fit_swing(out: Array, end: int, ground: Dictionary, sk: Sk = null) -> void:
-	var ch := Ch.bake_channels(out, end + 2); var from := _src_at(out); var a := 0.0; var b := 0.0
+	var ch := _baked(out, end + 2, HIPS + ["fyaw_l", "fyaw_r", "fpitch_l", "fpitch_r", "foot_l", "foot_r"] if sk else ["foot_l", "foot_r"]); var from := _src_at(out); var a := 0.0; var b := 0.0
 	if sk: a = V.ln(V.sub(_rest(sk, "LeftLeg"), _rest(sk, "LeftUpLeg"))); b = V.ln(V.sub(_rest(sk, "LeftFoot"), _rest(sk, "LeftLeg")))
 	for k: String in ["l", "r"]:
 		var spans: Array = ground[k]; var foot := "foot_" + k
@@ -216,7 +257,13 @@ static func fit_swing(out: Array, end: int, ground: Dictionary, sk: Sk = null) -
 			if not is_finite(g.b) or not h.strike or h.a > end or h.a - g.b < 3: continue
 			var via := {}; var f0 := int(g.b); var f1 := int(h.a)
 			for x: Dictionary in out: if not x.has("swung") and x.f > f0 and x.f < f1 and x.set.has(foot): via[x.f] = true
-			var xs := via.keys(); xs.sort(); xs.push_front(float(f0)); xs.append(float(f1)); var axes := []
+			var xs := via.keys(); xs.sort(); xs.push_front(float(f0)); xs.append(float(f1)); var axes := []; var core := Native.core()
+			if core:
+				var rows: PackedFloat64Array = core.walk_swing(_rows(ch, HIPS + ["fyaw_" + k, "fpitch_" + k, foot]) if sk else [NONE, NONE, NONE, NONE, NONE, NONE, NONE] + ch[foot], PackedFloat64Array(xs), Follow.new(sk, ch, k, f0, f1, a, b).flat() if sk else NONE); var w := 4 if sk else 3
+				for i in rows.size() / w:
+					var set := {foot: Array(rows.slice(w * i, w * i + 3))}; if sk: set["fpitch_" + k] = rows[w * i + 3]
+					out.append({"f": float(f0 + 1 + i), "set": set, "src": from.get(f0 + 1 + i), "swung": true})
+				if rows.size(): continue
 			for i in 3:
 				var t: PackedFloat64Array = ch[foot][i]; var last := t.size() - 1; var at := func(f: float) -> float: return t[clampi(int(f), 0, last)]
 				axes.append(Spline.new(xs, xs.map(at), at.call(f0) - at.call(f0 - 1), at.call(f1 + 1) - at.call(f1)))
@@ -236,6 +283,7 @@ class Follow extends RefCounted:
 		ch = channels; k = foot; f0 = from; f1 = to; a = thigh; b = shank; var side := "Left" if k == "l" else "Right"; var ankle: Array = Own._rest(sk, side + "Foot"); var sole := sk.sole_heel()
 		hip_off = Vv.sub(Own._rest(sk, side + "UpLeg"), Own._rest(sk, "Hips")); ball = Vv.sub(Own._rest(sk, side + "ToeBase"), ankle); ball_y = Own._rest(sk, side + "ToeBase")[1]; heel = [0.0, sole[1] - ankle[1], -sole[0]]
 		off0 = keyed(f0) - follow(f0, C.vec64_at(ch, "foot_" + k, f0)); off1 = keyed(f1) - follow(f1, C.vec64_at(ch, "foot_" + k, f1)); prev = keyed(f0)
+	func flat() -> PackedFloat64Array: return PackedFloat64Array([a, b] + hip_off + ball + [ball_y] + heel)
 	func keyed(f: int) -> float: return C.num_at(ch, "fpitch_" + k, f)
 	func follow(f: int, p: Array) -> float: return Own._shank_tilt(Own._hip_at(ch, f, hip_off), p, Vv.ry(C.num_at(ch, "fyaw_" + k, f), [0.0, 0.0, 1.0]), a, b) - SWING_DORSI
 	func y_at(p: Array, off: Array, d: float) -> float: return p[1] + Vv.rx(d, off)[1]

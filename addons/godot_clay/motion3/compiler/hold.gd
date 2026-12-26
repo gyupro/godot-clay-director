@@ -44,20 +44,28 @@ class Aim extends RefCounted:
 
 ## held = {w, palm, measure(s) -> palm frame, pole?, second?, pin?, comfort?}; k is "l" | "r" for diag.
 static func hold_hand(sk: Sk, s: Sk.State, side: String, held: Dictionary, rest_bend: Vector3, diag: Dictionary, k: String) -> void:
-	var a: int = sk.index[side + "Arm"]; var fa: int = sk.index[side + "ForeArm"]; var h: int = sk.index[side + "Hand"]; var w: float = held.w
-	var aim := Aim.new(sk, s, side, held.palm, held.measure.call(s), w, held.get("pin", "") if held.get("pin") else "")
-	var arm := AO.swivel(sk, s, side, aim.goal, aim.wrist_at(aim.goal), aim.plane, rest_bend, {"toward": held.get("pole"), "w": w, "comfort": held.get("comfort", false)})
-	var miss := 0.0; var fold := 0.0; var need := {}
-	for i in ITERATIONS:
-		var at := aim.wrist_at(s.R[h] if i else aim.goal)
-		fold = L.asked_fold(sk, s, side, at)
-		miss = L.two_bone(sk, s, a, fa, h, at, arm.pole, rest_bend, "elbow")
-		need = orient(sk, s, side, h, fa, aim.goal)
-	var out := {"w": w, "miss": maxf(0.0, miss)}; out.merge(need); out.swivel = _swung(s, a, fa, h, aim.plane)
+	var a: int = sk.index[side + "Arm"]; var fa: int = sk.index[side + "ForeArm"]; var h: int = sk.index[side + "Hand"]; var w: float = held.w; var miss := 0.0; var fold := 0.0; var need := {}; var swung := 0.0; var rig := L.rig_of(sk)
+	if rig:
+		var got := taken(rig, s, side, held.palm, held.measure.call(s), w, held.get("pin", "") if held.get("pin") else "", ITERATIONS, "ask", held.get("pole"), rest_bend, held.get("comfort", false)); miss = got[0]; fold = got[1]; need = {"twist": got[2], "flex": got[3], "dev": got[4]}; swung = got[5]
+	else:
+		var aim := Aim.new(sk, s, side, held.palm, held.measure.call(s), w, held.get("pin", "") if held.get("pin") else "")
+		var arm := AO.swivel(sk, s, side, aim.goal, aim.wrist_at(aim.goal), aim.plane, rest_bend, {"toward": held.get("pole"), "w": w, "comfort": held.get("comfort", false)})
+		for i in ITERATIONS:
+			var at := aim.wrist_at(s.R[h] if i else aim.goal)
+			fold = L.asked_fold(sk, s, side, at)
+			miss = L.two_bone(sk, s, a, fa, h, at, arm.pole, rest_bend, "elbow")
+			need = orient(sk, s, side, h, fa, aim.goal)
+		swung = _swung(s, a, fa, h, aim.plane)
+	var out := {"w": w, "miss": maxf(0.0, miss)}; out.merge(need); out.swivel = swung
 	if fold > L.ELBOW_FOLD: out.fold = fold
 	if held.get("second"): out.second = held.second
 	diag["hold_" + k] = out
 	diag["arm_miss_" + k] = float(diag.get("arm_miss_" + k, 0.0)) * (1.0 - w)
+
+## The compiled part of a hand that takes palm frame `palm` from `now`: Aim, the elbow (kept in its plane, asked from the search, or to `pole`), then two_bone and
+## orient `rounds` times. [miss, fold, twist, flex, dev, the elbow's swing]
+static func taken(rig: Object, s: Sk.State, side: String, palm: Dictionary, now: Dictionary, w: float, pin: String, rounds: int, elbow: String, pole: Variant = null, rest_bend := AO.ELBOW_REST, comfort := false) -> PackedFloat64Array:
+	var got: Array = rig.hold(s.P, s.R, L.SIDE[side], palm.pos, palm.R, now.pos, now.R, PackedFloat64Array([w, ["", "palm", "wrist"].find(pin), comfort, rounds, ["plane", "ask", "pole"].find(elbow)]), pole, rest_bend); s.P = got[0]; return got[1]
 
 static func hold_landscape(sk: Sk, s: Sk.State, side: String, held: Dictionary) -> AO.Landscape:
 	var aim := Aim.new(sk, s, side, held.palm, held.measure.call(s), held.w, "")

@@ -3,6 +3,7 @@ extends RefCounted
 ## Ported from CozyClay 3.3.10 src/motion3/qa/finger-checks.js (AGPL-3.0-or-later). A rig without finger joints is not judged.
 
 const M := preload("res://addons/godot_clay/motion3/compiler/math.gd")
+const Native := preload("res://addons/godot_clay/native/native.gd")
 const V := preload("res://addons/godot_clay/motion3/v64.gd")
 const Sk := preload("res://addons/godot_clay/motion3/compiler/skeleton.gd")
 const L := preload("res://addons/godot_clay/motion3/compiler/limbs.gd")
@@ -48,7 +49,19 @@ static func _hand_issues(sk: Sk, s: Sk.State, side: String, frame: int, push: Ca
 		if who.size(): push.call("FINGER_SELF", "%sHand%s%d into %sHand%s%d" % [side, FINGERS[i], who[0], side, FINGERS[j], who[1]], frame, worst, pen)
 
 static func finger_checks(m: Motion) -> Array:
-	var issues := []; var push := Sev.pusher(issues)
+	var issues := []; var push := Sev.pusher(issues); var core := Native.core()
+	if core:
+		var sides: Array = ["Left", "Right"].filter(func(side: String) -> bool: return m.sk.index.has(side + "Hand")); var hands := PackedInt32Array()
+		for side: String in sides:
+			hands.append(m.sk.index[side + "Hand"])
+			for f: String in FINGERS: for i in 4: hands.append(m.sk.at("%sHand%s%d" % [side, f, i + 1]))
+		# a hand without all its fingers is read by the script, finger by finger
+		var rows: PackedFloat64Array = PackedFloat64Array() if hands.has(-1) else core.finger_rows(m.frames.map(func(fr: Dictionary) -> PackedVector3Array: return fr.s.P), hands, PackedFloat64Array(sides.map(func(side: String) -> float: return -1.0 if side == "Left" else 1.0)), m.sk.rig_scale("hand"))
+		for at in range(0, rows.size(), 9):
+			var r := rows.slice(at, at + 9); var side: String = sides[int(r[1])]; var bone := "%sHand%s%d" % [side, FINGERS[int(r[3])], int(r[4]) + 1]
+			if r[2] < 2: push.call("FINGER_ROM", bone + (" bent back" if r[2] == 0 else " curled past range"), int(r[0]), r[7], r[8])
+			else: push.call("FINGER_SELF", "%sHand%s%d into %sHand%s%d" % [side, FINGERS[int(r[3])], int(r[5]) + 1, side, FINGERS[int(r[4])], int(r[6]) + 1], int(r[0]), r[7], r[8])
+		if not hands.has(-1): return issues
 	for f in m.frames.size(): for side: String in ["Left", "Right"]: if m.sk.index.has(side + "Hand"): _hand_issues(m.sk, m.frames[f].s, side, f, push)
 	return issues
 

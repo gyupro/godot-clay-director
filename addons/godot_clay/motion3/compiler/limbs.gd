@@ -6,6 +6,7 @@ extends RefCounted
 const M := preload("res://addons/godot_clay/motion3/compiler/math.gd")
 const V := preload("res://addons/godot_clay/motion3/v64.gd")
 const Sk := preload("res://addons/godot_clay/motion3/compiler/skeleton.gd")
+const Native := preload("res://addons/godot_clay/native/native.gd")
 
 ## Elbow and knee flexion (0 straight): free to FOLD, eased onto STOP; a target nearer than that is left as a residual.
 const ELBOW_FOLD := 145.0
@@ -32,6 +33,14 @@ const FINGER_PRESETS := {
 const SPREAD := {"spherical": {"Index": 9, "Middle": 2, "Ring": -5, "Pinky": -12}}
 ## A closing hand's thumb after the relaxed one: turned in about the hand's long axis, across the palm, then its two joints.
 const THUMB_WRAP := {"rest": [0, -31, 0, 0], "fist": [-70, -5, 5, 80], "grip": [-30, -30, 30, 10], "spherical": [-40, -20, 20, 10]}
+
+## The compiled part's own copy of this skeleton (native/clay_rs/src/pose.rs), or null: then the scripts do the same. Its calls name a side by SIDE.
+static func rig_of(sk: Sk) -> Object:
+	var core := Native.core()
+	if core == null: return null
+	if not sk.cache.has("native_rig"): sk.cache.native_rig = core.rig(sk.index, sk.subtree, sk.rest_world_pos, sk.rest_world_rot, sk.rest64, sk.markers > 0, [FINGER_PRESETS, SPREAD, THUMB_WRAP])
+	return sk.cache.native_rig
+const SIDE := {"Left": 0, "Right": 1}
 
 ## Direction fixed to joint b that points along rest_dir in the rest pose.
 static func carried(sk: Sk, s: Sk.State, b: int, rest_dir: Vector3) -> Vector3:

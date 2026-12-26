@@ -6,6 +6,7 @@ extends RefCounted
 
 const JS := preload("res://addons/godot_clay/motion3/js.gd")
 const O := preload("res://addons/godot_clay/motion3/compiler/overlap.gd")
+const Native := preload("res://addons/godot_clay/native/native.gd")
 const FLOW_LAG := {"spine": 0.0, "head": 2.0, "arms": 3.0}
 const HEAD_LEAD := 5
 const OVER_FRAC := 0.15
@@ -70,6 +71,7 @@ static func _floats(v: Variant) -> Variant:
 class Track extends RefCounted:
 	const Own := preload("res://addons/godot_clay/motion3/compiler/channels.gd")
 	const Ov := preload("res://addons/godot_clay/motion3/compiler/overlap.gd")
+	const NONE: PackedFloat64Array = []
 	var ch: String; var pts: Array; var x := PackedFloat64Array(); var steps := false; var smooth: bool; var lag: float; var most: float; var delay: Ov.Delay; var trail: Ov.Delay; var gap: PackedFloat64Array; var n: int; var amount: float
 
 	func keyed_at(f: float) -> float: return f - trail.at(f) * minf(1.0, (n - 1 - f) / (2.0 * trail.most)) if trail else f
@@ -86,7 +88,13 @@ class Track extends RefCounted:
 		return true
 
 	func frames(y: PackedFloat64Array, flowing: bool, number: bool) -> PackedFloat64Array:
-		var m: PackedFloat64Array = Own._smooth_slopes(x, y) if smooth and flowing else Own._slopes(x, y); var bumps := Ov.settle_bumps(ch, pts, y, amount, n - 1, clear) if flowing and number else []
+		var bumps := Ov.settle_bumps(ch, pts, y, amount, n - 1, clear) if flowing and number else []; var core := Native.core()
+		if core:
+			var holds := PackedByteArray(); var flat := PackedFloat64Array()
+			if steps: for p: Dictionary in pts: holds.append(1 if p.step else 0)
+			for b: Array in bumps: flat.append_array(b)
+			return core.track_frames(x, y, holds, n, smooth and flowing, flowing, lag, most, gap, delay.x if delay else NONE, delay.lam if delay else NONE, trail.x if trail else NONE, trail.lam if trail else NONE, flat)
+		var m: PackedFloat64Array = Own._smooth_slopes(x, y) if smooth and flowing else Own._slopes(x, y)
 		var out := PackedFloat64Array(); out.resize(n); var last := x.size() - 1
 		for q in n:
 			var f := at(q) if flowing else keyed_at(q); var v: float; var held := false
@@ -100,6 +108,9 @@ class Track extends RefCounted:
 				if bumps.size(): v += Ov.bump_at(bumps, f)
 			out[q] = v
 		return out
+
+## The frames of points nothing makes late: a value y at each frame of x, rising.
+static func keyed(x: PackedFloat64Array, y: PackedFloat64Array, n: int) -> PackedFloat64Array: var t := Track.new(); t.x = x; t.n = n; return t.frames(y, false, false)
 
 ## {frames, plain?}: one channel's frames and, for a flowing body channel, its keyed frames.
 static func _bake_one(ch: String, list: Array, n: int, flow: Dictionary, trails: Dictionary, gap := PackedFloat64Array()) -> Dictionary:

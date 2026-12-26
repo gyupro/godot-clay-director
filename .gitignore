@@ -22,6 +22,10 @@ Thumbs.db
 .DS_Store
 # downloaded sources (tools/fetch_anims.sh)
 assets_src/
+# the compiled movement part, built by native/build.sh
+addons/godot_clay/native/*.dll
+addons/godot_clay/native/*.so
+addons/godot_clay/native/*.dylib
 # what belongs to somebody else or to you alone: Adobe's mannequin, a badge picture, scenes of your own
 addons/godot_clay/models/
 /shots/

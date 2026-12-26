@@ -144,6 +144,10 @@ class Landscape extends RefCounted:
 ## The elbow pole for hand rotation goal with the wrist at w. opts: toward (a planned pole), w (the keys' blend weight), margin,
 ## comfort. {pole, need, cost, miss, elbow, elbow64, down}.
 static func swivel(sk: Sk, s: Sk.State, side: String, goal: Variant, w: Variant, ref: Vector3, rest_bend: Vector3, opts := {}) -> Dictionary:
+	var rig := L.rig_of(sk)
+	if rig:
+		var got: Array = rig.swivel(s.P, s.R, L.SIDE[side], V.rows(goal) if goal is Basis else goal, PackedFloat64Array(V.of(w) if w is Vector3 else w), ref, rest_bend, PackedFloat64Array([opts.get("margin", 0.0), opts.get("comfort", false), opts.get("w", 1.0)]), opts.get("toward")); var x: PackedFloat64Array = got[1]
+		return {"pole": got[0], "need": {"twist": x[0], "flex": x[1], "dev": x[2]}, "cost": x[3], "miss": x[4], "elbow": got[2], "elbow64": [x[6], x[7], x[8]], "down": x[5]}
 	var land := Landscape.new(sk, s, side, goal, w, ref, rest_bend, opts.get("margin", 0.0), opts.get("comfort", false))
 	var best := land.angle_of(opts.toward) if opts.get("toward") != null else land.softmin()
 	var th := float(opts.get("w", 1.0)) * atan2(sin(best), cos(best)); var pick := land.at(th)

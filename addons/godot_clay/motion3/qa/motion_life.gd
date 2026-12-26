@@ -3,10 +3,10 @@ extends RefCounted
 ## mirrored limbs, dead stretches, and how far the head leads the pelvis. Ported from CozyClay 3.3.10 src/motion3/qa/motion-life.js
 ## (AGPL-3.0-or-later).
 
-const M := preload("res://addons/godot_clay/motion3/compiler/math.gd")
 const JS := preload("res://addons/godot_clay/motion3/js.gd")
 const Sk := preload("res://addons/godot_clay/motion3/compiler/skeleton.gd")
 const Motion := preload("res://addons/godot_clay/motion3/compiler/motion.gd")
+const G := preload("res://addons/godot_clay/motion3/qa/geometry.gd")
 const Inertia := preload("res://addons/godot_clay/motion3/qa/inertia.gd")
 const CHAINS := ["Hips", "Spine", "Spine2", "Head", "LeftArm", "RightArm", "LeftForeArm", "RightForeArm", "LeftHand", "RightHand", "LeftUpLeg", "RightUpLeg", "LeftLeg", "RightLeg", "LeftFoot", "RightFoot"]
 const MOVE := 0.25                # a part moves above this many deg (cm) a frame
@@ -141,17 +141,17 @@ static func _jerk_of(m: Motion, moving: PackedByteArray) -> Dictionary:
 			if worst == null or ratio > worst.ratio: worst = {"ratio": ratio, "f": f, "j": j}
 	return {"p95": top, "spikes": spikes.size(), "worst": worst}
 
-## Bend angles (deg) of one side's limb: [elbow, shoulder] or [knee, hip].
-static func _bends(sk: Sk, s: Sk.State, side: String, arm: bool) -> Vector2:
-	var x := sk.index; var up := s.P[x.Spine2] - s.P[x.Hips]; var j: Array = [x[side + "Arm"], x[side + "ForeArm"], x[side + "Hand"]] if arm else [x[side + "UpLeg"], x[side + "Leg"], x[side + "Foot"]]; var u := s.P[j[1]] - s.P[j[0]]
-	return Vector2(M.angle(u, s.P[j[2]] - s.P[j[1]]), M.angle(u, up if arm else -up))
+## Bend angles (deg) of one side's limb on every frame: [elbow, shoulder] or [knee, hip].
+static func _bends(m: Motion, side: String, arm: bool) -> PackedVector2Array:
+	var j: Array = [side + "Arm", side + "ForeArm", side + "Hand", "Hips", "Spine2"] if arm else [side + "UpLeg", side + "Leg", side + "Foot", "Spine2", "Hips"]; var got := G.angles(m.sk, m.frames, [j[0], j[1], j[1], j[2], j[0], j[1], j[3], j[4]]); var out := PackedVector2Array()
+	for f in m.frames.size(): out.append(Vector2(got[f * 2], got[f * 2 + 1]))
+	return out
 
 ## The share of WINDOW-frame windows in which the left and right limb bend together, for the arms and the legs.
 static func _twin_of(m: Motion, walking: PackedByteArray) -> Dictionary:
 	var res := {}; var n := m.frames.size()
 	for name: String in ["arms", "legs"]:
-		var left := PackedVector2Array(); var right := PackedVector2Array(); var windows := 0; var twins := 0; var worst: Variant = null
-		for fr: Dictionary in m.frames: left.append(_bends(m.sk, fr.s, "Left", name == "arms")); right.append(_bends(m.sk, fr.s, "Right", name == "arms"))
+		var left := _bends(m, "Left", name == "arms"); var right := _bends(m, "Right", name == "arms"); var windows := 0; var twins := 0; var worst: Variant = null
 		for a in range(1, n - WINDOW + 1, WINDOW / 4):
 			if walking.slice(a, a + WINDOW).has(1): continue
 			var dl := PackedFloat64Array(); var dr := PackedFloat64Array(); var sl := 0.0; var sr := 0.0

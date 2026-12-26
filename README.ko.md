@@ -39,6 +39,7 @@ CozyClay 그림에서 실사처럼 보이는 쪽은 클레이 영상을 영상 A
 |---|---|
 | 카메라 구도를 숫자로 확인 (그림 없음) | 약 3초 |
 | 11초짜리 동작(걸어가 횃불을 집어 들고 나오기) 계산과 검사 | 약 15초 |
+| 트럭 예시의 동작 전부(30초, 두 사람) 계산, 켜는 시간 빼고 | 약 36초, Rust 부분을 쓰면 약 11초 |
 | 그림 3장 (960x540) | 약 11초 |
 | 공원 예시를 맨 처음 돌릴 때: 그림 9장 (640x360) | 약 42초 |
 
@@ -60,6 +61,8 @@ bash demo/cozy/run.sh park film                 # 영상: out/cc/park/park.mp4
 
 다른 예시: `stepping_stones`, `truck`, `pillar_jump`, `town_shoot`, `town_stage`, `town_move`.
 
+**선택: Rust 부분.** 제일 느린 동작 계산은 Rust로도 만들어 두었습니다. 결과는 완전히 같고 더 빠릅니다. [Rust](https://rustup.rs/)를 깔고 `bash native/build.sh`를 한 번 돌리면 됩니다. 없어도 전부 돌아갑니다. 지금까지는 Windows에서만 만들어 봤습니다.
+
 내 프로젝트에 넣으려면 `addons/godot_clay` 폴더만 복사하면 됩니다.
 
 ## AI에게 시키기
@@ -74,7 +77,7 @@ bash demo/cozy/run.sh park film                 # 영상: out/cc/park/park.mp4
 - 인형만 있습니다. 얼굴 있는 사람은 없습니다.
 - Windows와 Direct3D 12에서만 확인했습니다. Linux, macOS, Vulkan은 안 해 봤습니다.
 - 명령줄과 글 파일이 전부입니다. 편집기와 MCP 서버가 없습니다. CozyClay에는 둘 다 있고 브라우저에서 돌아갑니다.
-- 어려운 동작은 계산에 몇 분씩 걸리기도 합니다. 트럭 운전사가 그렇습니다.
+- 켤 때마다 스크립트를 읽는 데 7~12초 걸립니다.
 
 전체 목록은 [TODO.md](TODO.md)에 있습니다.
 

@@ -24,7 +24,8 @@ static func _over_top(m: Motion, i: int, b: Dictionary, p: Vector3) -> float:
 
 ## True when the skin carries the body at index i.
 static func skin_carries(m: Motion, i: int) -> bool:
-	var sk := m.sk; var s: Sk.State = m.frames[i].s; var low := INF
+	var sk := m.sk; var s: Sk.State = m.frames[i].s; var low := INF; var core := Floor.core_skin(sk, Floor.COARSE)
+	if core: return core.carries(s.P, s.R, Ground.packed(m, i))
 	for p in s.P: low = minf(low, p.y)
 	low -= SKIN_REACH
 	if low < NEAR and Floor.visit_skin(sk, s, func(_part: String, p: Vector3, r: float) -> bool: return p.y - r < NEAR): return true

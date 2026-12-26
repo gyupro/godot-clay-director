@@ -2,6 +2,7 @@ extends RefCounted
 ## General motion checks of every take: scene collisions, the ground, IK reach, planted feet that slide, bone length, one-frame pops,
 ## knees and elbows, self contact and the head. Ported from CozyClay 3.3.10 src/motion3/qa/checks.js (AGPL-3.0-or-later).
 
+const Native := preload("res://addons/godot_clay/native/native.gd")
 const M := preload("res://addons/godot_clay/motion3/compiler/math.gd")
 const JS := preload("res://addons/godot_clay/motion3/js.gd")
 const Sk := preload("res://addons/godot_clay/motion3/compiler/skeleton.gd")
@@ -53,9 +54,17 @@ static func allowance(allow: Variant, part: String, obj: String) -> Variant:
 	return null
 
 ## What the world says of the body at index f: COLLIDE, GROUND and REACH. spheres: ground.gd's bodies there.
-static func world_checks(sk: Sk, frame: Dictionary, f: int, spheres: Array, limits: Dictionary, allow: Variant, push: Callable) -> void:
+static func world_checks(sk: Sk, frame: Dictionary, f: int, spheres: Array, limits: Dictionary, allow: Variant, push: Callable, packed := PackedVector3Array()) -> void:
+	var core := Native.core() if spheres.size() else null; if core and packed.is_empty(): packed = Ground.pack(spheres)
 	var s: Sk.State = frame.s; var x := sk.index; var allowed := func(part: String, id: String) -> Variant: return allowance(allow, part, id)
-	if spheres.size(): for c: Array in G.capsules_for(sk):
+	if core:
+		var caps := G.capsules_for(sk); var flat := G.flat_capsules(sk); var least: float = limits.allow
+		if allow is Array: for a: Dictionary in allow: least = minf(least, a.depth)
+		var rows: PackedFloat64Array = core.capsules_in(s.P, flat[0], flat[1], packed, least)
+		for at in range(0, rows.size(), 4):
+			var c: Array = caps[int(rows[at])]; var id: String = spheres[int(rows[at + 1])].id; var own: Variant = allowance(allow, c[0], id); var most: float = own if own != null else limits.allow
+			if rows[at + 2] > most and c[3] - rows[at + 3] > most: push.call("COLLIDE", "%s x %s" % [c[0], id], f, c[3] - rows[at + 3], most)
+	elif spheres.size(): for c: Array in G.capsules_for(sk):
 		var a := s.P[x[c[1]]]; var b := s.P[x[c[2]]]; var mid := (a + b) * 0.5; var reach: float = c[3] + (b - a).length() / 2.0
 		for o: Dictionary in spheres:
 			var own: Variant = allowance(allow, c[0], o.id); var most: float = own if own != null else limits.allow
@@ -63,8 +72,8 @@ static func world_checks(sk: Sk, frame: Dictionary, f: int, spheres: Array, limi
 			var near := INF
 			for p in G.seg_points(a, b): near = minf(near, G.sd_box(p, o.box))
 			if c[3] - near > most: push.call("COLLIDE", "%s x %s" % [c[0], o.id], f, c[3] - near, most)
-	Foot.foot_checks(sk, s, f, spheres, limits, allowed, push)
-	Finger.finger_collide(sk, s, f, spheres, limits, allowed, push)
+	Foot.foot_checks(sk, s, f, spheres, limits, allowed, push, packed)
+	Finger.finger_collide(sk, s, f, spheres, limits, allowed, push, packed)
 	for side: String in ["Left", "Right"]:
 		var sp := G.sole_points(sk, s, side); var low := minf(sp.heel.y, minf(sp.ball.y, sp.tip.y))
 		if low < -limits.groundAllow: push.call("GROUND", side + " sole below floor", f, -low, limits.groundAllow)
@@ -74,19 +83,20 @@ static func world_checks(sk: Sk, frame: Dictionary, f: int, spheres: Array, limi
 ## The issues of every general check; frames are indexes of m.frames.
 static func general_checks(m: Motion, checks := {}) -> Array:
 	var sk := m.sk; var x := sk.index; var n := m.frames.size(); var limits := limits_of(checks); var issues := []; var push := Sev.pusher(issues); var allow: Variant = checks.get("allow"); var mouth: Array = checks.get("mouthPoints", [])
+	var LEGS := ["LeftLeg", "LeftFoot", "RightLeg", "RightFoot", "LeftUpLeg", "LeftLeg", "RightUpLeg", "RightLeg"]; var near := G.seg_dists(sk, m.frames, LEGS); var folds := G.bends(sk, m.frames, ["LeftUpLeg", "LeftLeg", "LeftFoot", "LeftArm", "LeftForeArm", "LeftHand", "RightUpLeg", "RightLeg", "RightFoot", "RightArm", "RightForeArm", "RightHand"])
 	var shins := G.leg_gap(sk, "shins touch"); var thighs := G.leg_gap(sk, "thighs overlap")
 	for f in n:
 		var s: Sk.State = m.frames[f].s; var p := s.P
-		world_checks(sk, m.frames[f], f, Ground.spheres(m, f), limits, allow, push)
+		world_checks(sk, m.frames[f], f, Ground.spheres(m, f), limits, allow, push, Ground.packed(m, f))
 		# hands and held props stay out of the head
-		for side: String in ["Left", "Right"]: for q in G.seg_points(p[x[side + "Hand"]], p[x[side + "HandMiddle3"]], 5):
-			var d := G.head_depth(sk, s, q) + 0.022; if d > limits.headAllow: push.call("FACE", ("hand_l" if side == "Left" else "hand_r") + " into head", f, d, limits.headAllow)
+		for side: String in ["Left", "Right"]: for in_head in G.head_depths(sk, s, p[x[side + "Hand"]], p[x[side + "HandMiddle3"]], 5):
+			var d := in_head + 0.022; if d > limits.headAllow: push.call("FACE", ("hand_l" if side == "Left" else "hand_r") + " into head", f, d, limits.headAllow)
 		for q: Array in Contact.prop_points(m.frames[f].diag):
 			var d := G.head_depth(sk, s, q[2]) + 0.004; if d > limits.headAllow and not "%s.%s" % [q[0], q[1]] in mouth: push.call("FACE", "prop_%s into head" % q[0], f, d, limits.headAllow)
-		if G.seg_dist(p[x.LeftLeg], p[x.LeftFoot], p[x.RightLeg], p[x.RightFoot]) < shins + limits.self: push.call("SELF", "shins touch", f, shins, shins)
-		if G.seg_dist(p[x.LeftUpLeg], p[x.LeftLeg], p[x.RightUpLeg], p[x.RightLeg]) < thighs + limits.self: push.call("SELF", "thighs overlap", f, thighs, thighs)
-		for side: String in ["Left", "Right"]:
-			var kn := p[x[side + "Leg"]]; var bend := M.angle(kn - p[x[side + "UpLeg"]], p[x[side + "Foot"]] - kn); var el := p[x[side + "ForeArm"]]; var fold := M.angle(el - p[x[side + "Arm"]], p[x[side + "Hand"]] - el)
+		if near[f * 2] < shins + limits.self: push.call("SELF", "shins touch", f, shins, shins)
+		if near[f * 2 + 1] < thighs + limits.self: push.call("SELF", "thighs overlap", f, thighs, thighs)
+		for i in 2:
+			var side: String = ["Left", "Right"][i]; var bend := folds[f * 4 + i * 2]; var fold := folds[f * 4 + i * 2 + 1]
 			if _knee_back(sk, s, side, bend): push.call("KNEE", side + " knee bends backward", f, bend, 0.0)
 			# past its stop a limb is in itself; the solver sits on the stop to rounding
 			if bend > L.KNEE_STOP + STOP_TOL: push.call("KNEE", "%s knee folds %.0fdeg" % [side, bend], f, bend, L.KNEE_STOP)
@@ -102,11 +112,13 @@ static func general_checks(m: Motion, checks := {}) -> Array:
 				var d: Vector3 = b[key] - a[key]; var move := Vector2(d.x, d.z).length()
 				if b[key].y < limits.plantH and a[key].y < limits.plantH and absf(d.y) < 0.0005 and move > limits.slide: push.call("SLIDE", "%s %s slides" % [side, key], f, move, limits.slide)
 			a = b
+	var core := Native.core(); var drifts := PackedFloat64Array()
+	if core: drifts = core.stretch(G.places(m.frames), sk.parent.slice(0, sk.names.size()), sk.rest_world_pos)
 	for j in sk.names.size():
-		var up := sk.parent[j]; var drift := 0.0
+		var up := sk.parent[j]; var drift := drifts[j] if drifts.size() else 0.0
 		if up < 0: continue
 		var rest := (sk.rest_world_pos[j] - sk.rest_world_pos[up]).length()
-		for fr: Dictionary in m.frames: drift = maxf(drift, absf((fr.s.P[j] - fr.s.P[up]).length() - rest))
+		if drifts.is_empty(): for fr: Dictionary in m.frames: drift = maxf(drift, absf((fr.s.P[j] - fr.s.P[up]).length() - rest))
 		if drift > 0.001: push.call("LENGTH", "%s-%s" % [sk.names[up], sk.names[j]], 0, drift, 0.001)
 	Style.pop_checks(m, limits, push)
 	_flip_checks(m, limits, push)

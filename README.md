@@ -39,6 +39,7 @@ Times on a GeForce RTX 3050 6 GB, Windows 10, Godot 4.7.2, program start include
 |---|---|
 | Camera framing as numbers, no picture | about 3 s |
 | An 11 s movement (walk up, take a torch, walk out), worked out and checked | about 15 s |
+| All movements of the truck example (30 s, two people), without loading | about 36 s, with the Rust part about 11 s |
 | 3 pictures at 960x540 | about 11 s |
 | The park example, very first run: 9 pictures at 640x360 | about 42 s |
 
@@ -60,6 +61,8 @@ bash demo/cozy/run.sh park film                 # out/cc/park/park.mp4
 
 The other films: `stepping_stones`, `truck`, `pillar_jump`, `town_shoot`, `town_stage`, `town_move`.
 
+**Optional: the Rust part.** The slowest movement calculations are also written in Rust. The result is the same to the last bit, only faster. Install [Rust](https://rustup.rs/) and run `bash native/build.sh` once. Without it everything still works. Only built on Windows so far.
+
 To use it in your own project, copy the folder `addons/godot_clay`.
 
 ## With an AI agent
@@ -74,7 +77,7 @@ Open this folder in Claude Code or a similar agent and say, for example:
 - Figures only, no people with faces.
 - Only checked on Windows with Direct3D 12. Linux, macOS and Vulkan are untested.
 - Command line and text files only: no editor and no MCP server. CozyClay has both, and runs in a browser.
-- Working out a hard movement can take minutes (the truck driver, for example).
+- Loading the scripts takes 7 to 12 seconds at every start.
 - `docs/reference.md`, the full manual, is in Korean.
 
 The whole list is in [TODO.md](TODO.md).

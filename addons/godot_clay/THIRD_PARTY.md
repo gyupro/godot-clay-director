@@ -84,6 +84,19 @@ The ISC licence of earcut, Copyright (c) Mapbox:
 | The room that shiny materials reflect: three.js' RoomEnvironment, baked with `tools/bake_room/` | MIT, Copyright © 2010-2026 three.js authors; the text is the one above | `addons/godot_clay/look/room_env.res` |
 | Helvetiker Bold, the outline font that three.js ships | MgOpen licence, Copyright 2004 MAGENTA Ltd.; its text lies beside the font | `addons/godot_clay/stage/fonts/` |
 
+## Linked into the compiled part (`native/clay_rs`, optional, built by `native/build.sh`)
+
+The sources are not contained here: Cargo fetches them from crates.io, the versions and checksums are in `native/clay_rs/Cargo.lock`. A built library
+(`addons/godot_clay/native/*clay_rs*`) contains code of them; whoever passes one on also passes on where their source is: the links below.
+
+| What | Licence | Where |
+|---|---|---|
+| godot-rust: godot, godot-core, godot-ffi, godot-cell, godot-macros, godot-bindings, godot-codegen 0.5.6, gdextension-api 0.5.2 | MPL-2.0 (<https://www.mozilla.org/MPL/2.0/>), used unchanged | <https://github.com/godot-rust/gdext> |
+| glam 0.32.1 | MIT or Apache-2.0 | <https://github.com/bitshifter/glam-rs> |
+| Only while building: proc-macro2, quote, heck, nanoserde (MIT or Apache-2.0), nanoserde-derive (MIT), unicode-ident ((MIT or Apache-2.0) and Unicode-3.0), venial (MIT) | see left | crates.io |
+
+`pose.rs`, `arm.rs` and `limb.rs` follow CozyClay 3.3.10's `native/pose-rs` (AGPL-3.0-or-later).
+
 ## Tables in the code
 
 | What | Licence | Where |

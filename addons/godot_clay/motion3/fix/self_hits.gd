@@ -91,16 +91,23 @@ static func clasp_at(m: Motion, i: int) -> bool:
 static func _face_hit(m: Motion, s: Sk.State, k: String) -> Variant:
 	var end := m.sk.at(Pose.SIDES[k] + "HandMiddle3"); var depth := -INF; var at := Vector3.ZERO
 	if end < 0 or m.sk.landmarks.get("head_radii") == null: return null
-	for p in G.seg_points(s.P[m.sk.index[Pose.SIDES[k] + "Hand"]], s.P[end], 5): var d := G.head_depth(m.sk, s, p) + FACE_R; if d > depth: depth = d; at = p
+	var a := s.P[m.sk.index[Pose.SIDES[k] + "Hand"]]; var in_head := G.head_depths(m.sk, s, a, s.P[end], 5); var best := -1
+	for i in 5: var d := in_head[i] + FACE_R; if d > depth: depth = d; best = i
+	if best >= 0: at = a + (s.P[end] - a) * (best / 4.0)
 	return {"depth": depth, "p": at, "past": depth - m.spec.get("checks", {}).get("limits", {}).get("headAllow", Checks.LIMITS.headAllow)}
 
 ## The deepest hit of side k's arm: {b, part, into, depth, past (> 0 is a hit QA reads), p, hold, seen}, or null when no part is in a target.
 ## seen: every BODY and FACE subject QA reports of that arm here. known: the subjects reported before; a new one is read in any body part.
 static func arm_hit(m: Motion, body: Body.Body, i: int, k: String, known: Variant = null) -> Variant:
-	var fr: Dictionary = m.frames[i]; var s: Sk.State = fr.s; var clasp := clasp_at(m, i); var hold: String = hand_hold(m.spec, fr, m.f0 + i, k, clasp).hold; var seen := []; var best := {}
-	for n: String in ["Arm", "ForeArm", "Hand"]:
-		var b: int = m.sk.index[Pose.SIDES[k] + n]; var h := Body.limb_depth(body, m.sk, s, b); var part := Floor.region_of(m.sk, b); var into := Floor.region_of(m.sk, h.into) if h.into >= 0 else ""
-		var past: float = h.depth - _limit_of(m.spec, part, into) if into != "" else -INF; var face: Variant = _face_hit(m, s, k) if n == "Hand" else null; var name := "BODY %s into %s" % [part, into]
+	var fr: Dictionary = m.frames[i]; var s: Sk.State = fr.s; var seen := []; var best := {}
+	var arm := ["Arm", "ForeArm", "Hand"]; var bones := PackedInt32Array(arm.map(func(n: String) -> int: return m.sk.index[Pose.SIDES[k] + n])); var hits := Body.limb_depths(body, m.sk, s, bones)
+	var head: Variant = _face_hit(m, s, k)
+	# most frames have nothing to tell, whatever the hand holds
+	if hits.all(func(h: Dictionary) -> bool: return h.into < 0) and (head == null or not (head.depth > 0 or head.past > 0)): return null
+	var clasp := clasp_at(m, i); var hold: String = hand_hold(m.spec, fr, m.f0 + i, k, clasp).hold
+	for at in 3:
+		var n: String = arm[at]; var b := bones[at]; var h: Dictionary = hits[at]; var part := Floor.region_of(m.sk, b); var into := Floor.region_of(m.sk, h.into) if h.into >= 0 else ""
+		var past: float = h.depth - _limit_of(m.spec, part, into) if into != "" else -INF; var face: Variant = head if n == "Hand" else null; var name := "BODY %s into %s" % [part, into]
 		if past > 0: seen.append(name)
 		if face != null and face.past > 0: seen.append("FACE %s into head" % part)
 		if (hold == "body" and n == "Hand") or (clasp and (into in OTHER[k] or into == ("hand_r" if k == "l" else "hand_l"))): continue

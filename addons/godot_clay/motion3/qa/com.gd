@@ -14,8 +14,11 @@ const TRUNK := ["Hips", "Spine1", "Spine2", "Head"]
 ## The centre of mass; on a skeleton missing a segment bone the average of the hips, the spine and the head.
 static func body_centre(sk: Sk, s: Sk.State) -> Vector3:
 	var c := Vector3.ZERO; var total := 0.0
-	if SEGMENTS.all(func(g: Array) -> bool: return sk.index.has(g[1]) and sk.index.has(g[2])):
-		for g: Array in SEGMENTS: c += (s.P[sk.index[g[1]]] + s.P[sk.index[g[2]]]) * (g[3] / 2.0); total += g[3]
+	if not sk.cache.has("com_joints"): sk.cache.com_joints = PackedInt32Array(SEGMENTS.map(func(g: Array) -> int: return sk.at(g[1])) + SEGMENTS.map(func(g: Array) -> int: return sk.at(g[2])))
+	var ends: PackedInt32Array = sk.cache.com_joints; var n := SEGMENTS.size()
+	if not ends.has(-1):
+		var p := s.P
+		for i in n: var share: float = SEGMENTS[i][3]; c += (p[ends[i]] + p[ends[n + i]]) * (share / 2.0); total += share
 		return c / total
 	for j: String in TRUNK: if sk.index.has(j): c += s.P[sk.index[j]]; total += 1
 	return c / total

@@ -82,8 +82,22 @@ static func _ask(hooks: Dictionary, name: String, args: Array) -> Variant: retur
 
 ## {s, diag}. hooks (all optional): hand_target(k, s, diag) -> Vector3|null, keep_out(k, s, target), push(k), sag(k, s, target),
 ## skin_push(k), swivel(k) -> deg, fk_arm(k) -> {out, bend}, finger_weights(k), hold(k, s), grip(k, s, diag), held_shapes(k, s),
-## after_arm(k, s, diag), and the values soft_reach, fold_free, arm_order, exact ({channel: [x, y, z]}: root and foot_* in 64 bits).
+## after_arm(k, s, diag), and the values soft_reach, fold_free, arm_order, exact ({channel: [x, y, z]}: root and foot_* in 64 bits), kept ({side}: the same
+## body is posed again and again and only where arm `side` aims changes: what comes before that arm is done once and kept in here).
 static func pose(sk: Sk, c: Dictionary, hooks := {}) -> Dictionary:
+	var rig := L.rig_of(sk); var kept: Dictionary = hooks.get("kept", {}); var at: Dictionary; var order: Array = hooks.get("arm_order", ["r", "l"]); var i := 0
+	if kept.has("at"): at = _copied(kept.at); i = order.find(kept.side)
+	else: at = _trunk_by(rig, sk, c, hooks) if rig else _trunk(sk, c, hooks)
+	while i < order.size():
+		var k: String = order[i]; i += 1
+		if k == kept.get("side") and not kept.has("at"): kept.at = _copied(at)
+		_arm(sk, at.s, c, hooks, at.diag, k, at.body, at.bow[k], rig)
+	return {"s": at.s, "diag": at.diag}
+
+static func _copied(at: Dictionary) -> Dictionary: return {"s": at.s.copy(), "diag": at.diag.duplicate(true), "body": at.body, "bow": at.bow}
+
+## The body up to the arms: {s, diag, body: the frame the elbows' poles are read in, bow: the bend of either arm}.
+static func _trunk(sk: Sk, c: Dictionary, hooks: Dictionary) -> Dictionary:
 	var s := sk.rest_state(); var diag := {}
 	var down := num(c, "arm_rest", 72.0); var hang := num(c, "arm_hang"); var fk := {}
 	if hang != 0.0: hang *= _hang_of(sk, down)
@@ -116,8 +130,21 @@ static func pose(sk: Sk, c: Dictionary, hooks := {}) -> Dictionary:
 		var fold := L.asked_fold(sk, s, side, target, LEG)
 		if fold > L.KNEE_FOLD: diag["leg_fold_" + k] = fold
 		L.orient_foot(sk, s, side, num(c, "fyaw_" + k, yaw), num(c, "fpitch_" + k), tilt)
-	for k: String in hooks.get("arm_order", ["r", "l"]): _arm(sk, s, c, hooks, diag, k, body, _bow(sk, s, k, down - fk[k].get("out", 0.0), fk[k].hang, num(c, "abend_" + k) + fk[k].get("bend", 0.0)))
-	return {"s": s, "diag": diag}
+	var bow := {}
+	for k: String in SIDES: bow[k] = _bow(sk, s, k, down - fk[k].get("out", 0.0), fk[k].hang, num(c, "abend_" + k) + fk[k].get("bend", 0.0))
+	return {"s": s, "diag": diag, "body": body, "bow": bow}
+
+## The same by the compiled part, in one call.
+static func _trunk_by(rig: Object, sk: Sk, c: Dictionary, hooks: Dictionary) -> Dictionary:
+	var s := Sk.State.new(); var diag := {}; var down := num(c, "arm_rest", 72.0); var hang := num(c, "arm_hang"); var given := PackedFloat64Array([down, hang * _hang_of(sk, down) if hang != 0.0 else 0.0])
+	for k: String in SIDES: var lever: Variant = _ask(hooks, "fk_arm", [k]); for part: String in ["out", "bend"]: given.append(lever.get(part, 0.0) if lever != null else 0.0)
+	var got: Array = rig.body(c, hooks.get("exact", {}), given, sk.cache.get("steep_feet", false)); s.P = got[0]; s.R = got[1]
+	for i in 2:
+		var k: String = ["l", "r"][i]
+		if c.get("foot_" + k) == null: continue
+		diag["leg_miss_" + k] = got[2][2 * i]
+		if got[2][2 * i + 1] > L.KNEE_FOLD: diag["leg_fold_" + k] = got[2][2 * i + 1]
+	return {"s": s, "diag": diag, "body": got[3], "bow": {"l": got[4], "r": got[5]}}
 
 ## Where the FK arm's elbow lies from the middle of shoulder and wrist: the bend direction the IK blends from. A rest arm is straight to
 ## a tenth of a micron and that remainder still points somewhere, so it is worked out in 64 bits from the arm's own turns: `out` about
@@ -139,12 +166,12 @@ static func _twist(from: Vector3, to: Vector3, A: Basis, B: Basis) -> float:
 	var x := to.normalized(); var plain := Basis(Quaternion(from.normalized(), x)) * A; var d := (B * plain.transposed()).orthonormalized().get_rotation_quaternion(); return rad_to_deg(wrapf(2.0 * atan2(Vector3(d.x, d.y, d.z).dot(x), d.w), -PI, PI))
 
 ## The arm: the FK hand blended toward the hook's target, wrist and fingers, what it holds, the auto-fix elbow turn.
-static func _arm(sk: Sk, s: Sk.State, c: Dictionary, hooks: Dictionary, diag: Dictionary, k: String, body: Basis, bow: Vector3) -> void:
+static func _arm(sk: Sk, s: Sk.State, c: Dictionary, hooks: Dictionary, diag: Dictionary, k: String, body: Basis, bow: Vector3, rig: Object = null) -> void:
 	var side: String = SIDES[k]; var w := num(c, "armw_" + k); var a: int = sk.index[side + "Arm"]; var fa: int = sk.index[side + "ForeArm"]; var h: int = sk.index[side + "Hand"]
-	diag["arm_miss_" + k] = 0.0
-	if w > 1e-4 and hooks.has("hand_target"):
-		var pole_ik := M.norm(body * vec(c, "elbow_" + k, Vector3(0, -1, -0.3))); var fk_hand := s.P[h]
-		var goal: Variant = hooks.hand_target.call(k, s, diag); var target: Vector3 = fk_hand + ((goal if goal != null else fk_hand) - fk_hand) * w
+	diag["arm_miss_" + k] = 0.0; var reaches: bool = w > 1e-4 and hooks.has("hand_target"); var pole_ik := Vector3.ZERO; var target := Vector3.ZERO; var free: bool = hooks.get("fold_free", false); var easy: bool = reaches and w < 1.0 and sk.cache.get("easy_arms", false)
+	if reaches:
+		pole_ik = M.norm(body * vec(c, "elbow_" + k, Vector3(0, -1, -0.3))); var fk_hand := s.P[h]
+		var goal: Variant = hooks.hand_target.call(k, s, diag); target = fk_hand + ((goal if goal != null else fk_hand) - fk_hand) * w
 		if hooks.has("keep_out"): target = hooks.keep_out.call(k, s, target)
 		var push: Variant = _ask(hooks, "push", [k])
 		if push != null: target += push
@@ -152,21 +179,30 @@ static func _arm(sk: Sk, s: Sk.State, c: Dictionary, hooks: Dictionary, diag: Di
 		if sag != null: target += sag
 		var skin: Variant = _ask(hooks, "skin_push", [k])
 		if skin != null: target += skin * turn_weight(w)
-		if hooks.get("soft_reach"): target = _soft_reach(sk, s, a, fa, h, target, diag, k)
-		var pole := M.norm(bow) * (1.0 - w) + pole_ik * w; var free: bool = hooks.get("fold_free", false); var easy: bool = w < 1.0 and sk.cache.get("easy_arms", false); var hung := [s.R[a], s.R[fa], s.P[fa] - s.P[a], s.P[h] - s.P[fa]] if easy else []
-		diag["arm_miss_" + k] = L.two_bone(sk, s, a, fa, h, target, pole, ELBOW_REST, "" if free else "elbow")
-		if easy: _untwisted(sk, s, a, fa, h, hung, 1.0 - turn_weight(w))
-		Body.forget_centres(s)
-		var fold := L.asked_fold(sk, s, side, target)
-		if fold > L.ELBOW_FOLD and not free: diag["arm_fold_" + k] = fold
-	L.wrist(sk, s, side, num(c, "wtwist_" + k), num(c, "wflex_" + k))
-	var weights: Variant = _ask(hooks, "finger_weights", [k])
-	L.fingers(sk, s, side, weights if weights != null else c.get("fingers_" + k))
+	var hung := [s.R[a], s.R[fa], s.P[fa] - s.P[a], s.P[h] - s.P[fa]] if easy else []; var weights: Variant = _ask(hooks, "finger_weights", [k]); if weights == null: weights = c.get("fingers_" + k)
+	if rig:
+		var how := PackedFloat64Array([w, reaches, not not hooks.get("soft_reach"), not free, num(c, "wtwist_" + k), num(c, "wflex_" + k), not easy]); var i: int = L.SIDE[side]
+		var got: Array = rig.arm(s.P, s.R, i, target, bow, pole_ik, how, weights); var out: PackedFloat64Array = got[1]; s.P = got[0]
+		if easy: _untwisted(sk, s, a, fa, h, hung, 1.0 - turn_weight(w)); out[3] = L.asked_fold(sk, s, side, target); how[1] = 0.0; how[6] = 1.0; s.P = rig.arm(s.P, s.R, i, target, bow, pole_ik, how, weights)[0]
+		if out[1]: diag["reach_over_" + k] = out[2]
+		diag["arm_miss_" + k] = out[0]; Body.forget_centres(s)
+		if out[3] > L.ELBOW_FOLD and not free: diag["arm_fold_" + k] = out[3]
+	else:
+		if reaches:
+			if hooks.get("soft_reach"): target = _soft_reach(sk, s, a, fa, h, target, diag, k)
+			diag["arm_miss_" + k] = L.two_bone(sk, s, a, fa, h, target, M.norm(bow) * (1.0 - w) + pole_ik * w, ELBOW_REST, "" if free else "elbow")
+			if easy: _untwisted(sk, s, a, fa, h, hung, 1.0 - turn_weight(w))
+			Body.forget_centres(s)
+			var fold := L.asked_fold(sk, s, side, target)
+			if fold > L.ELBOW_FOLD and not free: diag["arm_fold_" + k] = fold
+		L.wrist(sk, s, side, num(c, "wtwist_" + k), num(c, "wflex_" + k))
+		L.fingers(sk, s, side, weights)
 	var held: Variant = _ask(hooks, "hold", [k, s])
 	if held == null or held.w < 1: _ask(hooks, "grip", [k, s, diag])
 	if held != null: Hold.hold_hand(sk, s, side, held, ELBOW_REST, diag, k)
 	var turn: Variant = _ask(hooks, "swivel", [k])
-	if turn != null and turn != 0.0:
+	if turn != null and turn != 0.0 and rig: s.P = rig.turn(s.P, s.R, L.SIDE[side], turn * turn_weight(w), held == null)
+	elif turn != null and turn != 0.0:
 		L.swivel_elbow(sk, s, side, turn * turn_weight(w))
 		if held == null: WristClamp.clamp_wrist(sk, s, side)
 	var grasped: Variant = _ask(hooks, "held_shapes", [k, s])

@@ -51,10 +51,15 @@ static func keeps_offset(scene: Dictionary, id: String, o: Dictionary) -> bool:
 
 ## Every body's entry at frame f, moved by its own or its group's entry; carried and following ones stay at rest, marked `carried`.
 static func objects_at(m: Motion, f: int) -> Dictionary:
-	var tracks: Dictionary = m.bake.get_or_add("tracks", {"all": {}, "kept": {}, "map": m.time_map})
+	if not m.bake.has("tracks"): m.bake.tracks = {"all": {}, "kept": {}, "map": m.time_map}
+	var tracks: Dictionary = m.bake.tracks
 	if tracks.map != m.time_map: tracks.map = m.time_map; tracks.all = {}; tracks.kept = {}
 	if tracks.all.has(f): return tracks.all[f]
 	var out := {}; var own: Dictionary = m.spec.get("objects", {}); var objects: Dictionary = m.scene.objects
+	# with nothing that moves, one record serves every frame (ground.gd spheres sees that it is the same)
+	if own.is_empty():
+		if not tracks.has("still"): tracks.still = objects.duplicate()
+		tracks.all[f] = tracks.still; return tracks.still
 	for id: String in objects:
 		var o: Dictionary = objects[id]; var mover := mover_of(m.spec, m.scene, id)
 		if mover == "": out[id] = o; continue
@@ -68,10 +73,12 @@ static func objects_at(m: Motion, f: int) -> Dictionary:
 
 ## The same without what a hand or the body carries: what QA collides the body with.
 static func obstacles_at(m: Motion, f: int) -> Dictionary:
-	var all := objects_at(m, f); var kept: Dictionary = m.bake.tracks.kept
+	var all := objects_at(m, f); var tracks: Dictionary = m.bake.tracks; var kept: Dictionary = tracks.kept
 	if not kept.has(f):
-		var out := {}
+		var still := is_same(all, tracks.get("still")); var out := {}
+		if still and tracks.has("still_kept"): kept[f] = tracks.still_kept; return kept[f]
 		for id: String in all: if not all[id].has("carried"): out[id] = all[id]
+		if still: tracks.still_kept = out
 		kept[f] = out
 	return kept[f]
 

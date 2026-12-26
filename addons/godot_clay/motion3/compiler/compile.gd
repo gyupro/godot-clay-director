@@ -42,13 +42,31 @@ static func fit_weight(spec: Dictionary, c: Dictionary, k: String) -> float:
 static func _effector(sk: Sk, s: Sk.State, diag: Dictionary, eff: Dictionary) -> Variant:
 	return diag.get("props", {}).get(eff.prop, {}).get(eff.point) if eff.get("prop") else Carried.mean_of(s.P, sk, eff.get("joints", ["RightHandIndex2", "RightHandMiddle2"]))
 
-## The wrist target of hand k: its world point mixed with its anchors by weight, arcing around the torso between them.
-static func _hand_target(m: Motion, c: Dictionary, f: int, k: String, s: Sk.State, diag: Dictionary) -> Vector3:
+## The anchors' weights among channels c by hand, in their order: [channel, the anchor's name, the channel of what a fit adds]. The names are read once a frame.
+static func _weights_in(c: Dictionary) -> Dictionary:
+	var out := {"l": [], "r": []}
+	for ch: String in c: if ch.begins_with("w_") and Ch.is_weight(ch): var name := ch.substr(2, ch.length() - 4); out[ch.right(1)].append([ch, name, "fit" + ch.substr(1)])
+	return out
+
+## resolve_anchor, asked once a frame and hand for what no pass over the frame moves (`still`: the points of hand k so far): a point of the world, or one on a thing
+## that nobody carries and that follows nobody. Its reach reads the shoulder, which stays where the trunk has it.
+static func _point_of(m: Motion, name: String, s: Sk.State, diag: Dictionary, c: Dictionary, k: String, still: Dictionary) -> Vector3:
+	if still.has(name): return still[name]
+	var p := Anchors.resolve_anchor(m, name, s, diag, c, k); var known: Dictionary = m.cache.get_or_add("still", {})
+	if not known.has(name): known[name] = _stands(m, m.spec.get("anchors", {}).get(name))
+	if known[name]: still[name] = p
+	return p
+static func _stands(m: Motion, a: Variant) -> bool:
+	if not a is Dictionary or a.get("kind") != "object" or a.get("grasp") == "support": return a is Dictionary and a.get("kind") == "world"
+	return ([a.object] + Obj.parts_of(m.scene, a.object)).all(func(id: String) -> bool: var by := Obj.mover_of(m.spec, m.scene, id); var o: Variant = m.spec.get("objects", {}).get(by) if by != "" else null; return not (Carried.is_carried(o) or Carried.is_follow(o)))
+
+## The wrist target of hand k: its world point mixed with its anchors (`on`: _weights_in of k) by weight, arcing around the torso between them.
+static func _hand_target(m: Motion, c: Dictionary, f: int, k: String, s: Sk.State, diag: Dictionary, on: Array, still: Dictionary) -> Vector3:
 	diag.frame = f
-	var terms := []; var total := 0.0; var end := "_" + k; var trans := 0.0
-	for ch: String in c:
-		if not ch.begins_with("w_") or not ch.ends_with(end) or not Ch.is_weight(ch) or not c[ch] > 1e-6: continue
-		var name := ch.substr(2, ch.length() - 4); var p := Anchors.resolve_anchor(m, name, s, diag, c, k); terms.append([c[ch], p + c.get("fit_%s_%s" % [name, k], Vector3.ZERO)]); total += c[ch]
+	var terms := []; var total := 0.0; var trans := 0.0
+	for a: Array in on:
+		var x: Variant = c[a[0]]; if not x > 1e-6: continue
+		var p := _point_of(m, a[1], s, diag, c, k, still); terms.append([x, p + c.get(a[2], Vector3.ZERO)]); total += x
 	if total > 1: for t: Array in terms: t[0] /= total
 	total = minf(total, 1.0); var own: Variant = c.get("hand_" + k); var target: Vector3 = (own if own != null else s.P[m.sk.index["LeftHand" if k == "l" else "RightHand"]]) * (1.0 - total)
 	for t: Array in terms: target += t[1] * t[0]; trans = maxf(trans, JS.smoothstep01(minf(1.0, minf(t[0], 1.0 - t[0]) * 3.0)))
@@ -66,11 +84,21 @@ static func _keep_out(m: Motion, s: Sk.State, target: Vector3, free: float) -> V
 		target += (moved - target) * free
 	return target
 
-## What pose.gd asks while frame f is solved. in_fit: a pass that only places a fit's wrist; lead: with the object keys, the fit's own hand aside.
-static func _hooks(m: Motion, c: Dictionary, f: int, in_fit: bool, lead: bool, exact: Dictionary, fit_side := "") -> Dictionary:
+## The props whose points a pass that only places a wrist may read: those a fit, an anchor or a thing that follows one names (null: all).
+static func _asked_props(m: Motion) -> Variant:
+	if m.cache.has("asked_props"): return m.cache.asked_props
+	var out: Variant = {}
+	for fit: Dictionary in m.spec.get("fits", []): out[fit.get("effector", {}).get("prop")] = true
+	for a: Variant in m.spec.get("anchors", {}).values(): if a is Dictionary: out[a.get("prop")] = true
+	if m.spec.get("objects", {}).values().any(func(o: Variant) -> bool: return Carried.is_follow(o)): out = null
+	m.cache.asked_props = out
+	return out
+
+## What pose.gd asks while frame f is solved. on: _weights_in(c); still: _point_of's for either hand; in_fit: a pass that only places a fit's wrist; lead: with the object keys, the fit's own hand aside.
+static func _hooks(m: Motion, c: Dictionary, f: int, on: Dictionary, still: Dictionary, in_fit: bool, lead: bool, exact: Dictionary, fit_side := "") -> Dictionary:
 	var h := {"soft_reach": m.soft_reach, "fold_free": in_fit, "exact": exact, "swivel": func(k: String) -> Variant: return m.swivel[k].get(f),
-		"hand_target": func(k: String, s: Sk.State, diag: Dictionary) -> Vector3: return _hand_target(m, c, f, k, s, diag),
-		"after_arm": func(k: String, s: Sk.State, diag: Dictionary) -> void: Anchors.measure_props(m, k, s, diag)}
+		"hand_target": func(k: String, s: Sk.State, diag: Dictionary) -> Vector3: return _hand_target(m, c, f, k, s, diag, on[k], still[k]),
+		"after_arm": func(k: String, s: Sk.State, diag: Dictionary) -> void: Anchors.measure_props(m, k, s, diag, _asked_props(m) if in_fit else null)}
 	if lead and m.hold: h.hold = func(k: String, s: Sk.State) -> Variant: return null if k == fit_side else m.hold.lead(m, k, f, s, c)
 	if in_fit: return h
 	var free := func(k: String) -> float: return (1.0 - fit_weight(m.spec, c, k)) * clampf(c.get("armw_" + k, 0.0), 0.0, 1.0)
@@ -94,22 +122,49 @@ static func _exact(m: Motion, c0: Dictionary, f: int) -> Dictionary:
 		if idle != null and idle.has(ch): out[ch] = V.add(out[ch], V.of(idle[ch]))
 	return out
 
+## Whether what fit's effector and anchor read hangs on nothing but the trunk and its own arm. A person's joint, a point of the world or the head, and an
+## object no other hand and no bone takes along.
+static func _apart(m: Motion, fit: Dictionary) -> bool:
+	var eff: Dictionary = fit.get("effector", {}); var a: Variant = m.spec.get("anchors", {}).get(fit.anchor); var own: Dictionary = m.spec.get("objects", {}); var props: Dictionary = m.spec.get("props", {}); var side: String = Pose.SIDES[fit.side]
+	if not a is Dictionary or not a.get("kind") in ["world", "landmark", "person", "object"]: return false
+	if eff.get("prop"):
+		if props.get(eff.prop, {}).get("hand") != fit.side: return false
+	elif not eff.get("joints", ["Right"]).all(func(j: String) -> bool: return j.begins_with(side)): return false
+	if a.kind != "object": return true
+	for id: Variant in [a.object] + Obj.parts_of(m.scene, a.object):
+		var entry: Variant = own.get(Obj.mover_of(m.spec, m.scene, id)); if entry == null: continue
+		if Carried.is_follow(entry) or Carried.is_carried(entry) and props.get(entry.prop, {}).get("hand") != fit.side: return false
+	return true
+
+## Whether the passes that place fit's wrist can leave the legs and the other arm out. What that arm picks for good when it is first asked (a socket, a rim, a
+## face) it has to have picked: each of its anchors has been through a whole pass. Object keys plan the hands together, so with them nothing is left out.
+static func _alone(m: Motion, c: Dictionary, fit: Dictionary, on: Dictionary) -> bool:
+	if m.hold: return false
+	var apart: Dictionary = m.cache.get_or_add("fits_apart", {}); var id := "%s|%s|%s" % [fit.anchor, fit.side, fit.get("effector")]
+	if not apart.has(id): apart[id] = _apart(m, fit)
+	if not apart[id]: return false
+	var met: Dictionary = m.cache.get_or_add("anchors_met", {}); return on["l" if fit.side == "r" else "r"].all(func(w: Array) -> bool: return not c[w[0]] > 1e-6 or met.has(w[0]))
+
 ## One frame {s, diag, c} with every active fit solved in the spec's order; lead false leaves the object keys out.
 static func solve_frame(m: Motion, c0: Dictionary, f: int, lead := true) -> Dictionary:
 	var c := Idle.with_idle(c0, m.idle, f); var sk := m.sk; var exact := _exact(m, c0, f)
 	for k: String in ["l", "r"]: if m.busy.get(k) != null: c["hangoff_" + k] = m.busy[k][f]
+	var on := _weights_in(c); var still := {"l": {}, "r": {}}
 	for fit: Dictionary in m.spec.get("fits", []):
 		var ch := "w_%s_%s" % [fit.anchor, fit.side]; var at := "fit_%s_%s" % [fit.anchor, fit.side]
 		if not c.get(ch, 0.0) > 1e-4: continue
 		var full := c.duplicate(); full["armw_" + fit.side] = 1.0
-		for w: String in full: if w.ends_with("_" + fit.side) and Ch.is_weight(w): full[w] = 0.0
-		full[ch] = 1.0
+		for w: Array in on[fit.side]: full[w[0]] = 0.0
+		full[ch] = 1.0; var alone := _alone(m, full, fit, on)
+		if alone: full.erase("foot_l"); full.erase("foot_r")
+		var hooks := _hooks(m, full, f, on, still, true, lead, exact, fit.side); hooks.kept = {"side": fit.side}
+		if alone: hooks.arm_order = [fit.side]
 		# each pass adds what the effector still misses; a grasp fit wound past the straight arm aims at the anchor by its best pass instead
 		var corr := Vector3.ZERO; var best := INF; var hand := Vector3.ZERO; var far := Vector3.ZERO; var grasp := Socket.grasp_anchor(m.spec, fit.anchor); var side: String = Pose.SIDES[fit.side]
 		for i in PASSES:
 			full[at] = corr
-			var out := Pose.pose(sk, full, _hooks(m, full, f, true, lead, exact, fit.side)); var eff: Variant = _effector(sk, out.s, out.diag, fit.get("effector", {}))
-			var goal := Anchors.resolve_anchor(m, fit.anchor, out.s, out.diag, full, fit.side) + Carried.opt_vec(fit, "offset")
+			var out := Pose.pose(sk, full, hooks); var eff: Variant = _effector(sk, out.s, out.diag, fit.get("effector", {}))
+			var goal := _point_of(m, fit.anchor, out.s, out.diag, full, fit.side, still[fit.side]) + Carried.opt_vec(fit, "offset")
 			if eff == null or m.error != "": break
 			var miss: Vector3 = goal - eff
 			if miss.length() < best: best = miss.length(); hand = out.s.P[sk.index[side + "Hand"]] - eff
@@ -117,7 +172,8 @@ static func solve_frame(m: Motion, c0: Dictionary, f: int, lead := true) -> Dict
 			if miss.length() < LANDED: break
 		if grasp and best < INF and (far + corr).length() > Anchors.arm_reach(sk, fit.side) + REACH_SLACK: corr = hand
 		c[at] = corr
-	var out := Pose.pose(sk, c, _hooks(m, c, f, false, lead, exact))
+	var out := Pose.pose(sk, c, _hooks(m, c, f, on, still, false, lead, exact))
+	if m.error == "" and m.hold == null: var met: Dictionary = m.cache.get_or_add("anchors_met", {}); for k: String in on: for w: Array in on[k]: if c[w[0]] > 1e-6: met[w[0]] = true
 	out.diag.frame = f; out.c = c
 	return out
 

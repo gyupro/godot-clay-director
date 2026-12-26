@@ -136,11 +136,12 @@ static func _rim_hold(m: Motion, name: String, side: String, pose: Dictionary, w
 	if not m.rims.has(key): var r := Sockets.rim_point(w, q); m.rims[key] = {"at": (r.p - pose.pos) * (pose.R as Basis), "axis": r.axis * (pose.R as Basis)}
 	return Sockets.socket_world(m.rims[key], pose)
 
-## Points of every prop held by hand k, in world space, written to diag.props.
-static func measure_props(m: Motion, k: String, s: Sk.State, diag: Dictionary) -> void:
-	var props: Dictionary = m.spec.get("props", {})
-	for name: String in props:
-		if props[name].get("hand") != k: continue
-		var ax := L.palm_axes(m.sk, s, SIDES[k]); var origin := Carried.mean_of(s.P, m.sk, props[name].origin); var pts := {}; var own: Dictionary = props[name].get("points", {})
+## Points of every prop held by hand k, in world space, written to diag.props; only: the names that are asked for, null for all.
+static func measure_props(m: Motion, k: String, s: Sk.State, diag: Dictionary, only: Variant = null) -> void:
+	var props: Dictionary = m.spec.get("props", {}); var mine := props.keys().filter(func(name: String) -> bool: return props[name].get("hand") == k and (only == null or only.has(name)))
+	if mine.is_empty(): return
+	var ax := L.palm_axes(m.sk, s, SIDES[k])
+	for name: String in mine:
+		var origin := Carried.mean_of(s.P, m.sk, props[name].origin); var pts := {}; var own: Dictionary = props[name].get("points", {})
 		for pn: String in own: pts[pn] = origin + ax * M.v3(own[pn])
 		pts.origin = origin; pts.axes = ax; diag.get_or_add("props", {})[name] = pts

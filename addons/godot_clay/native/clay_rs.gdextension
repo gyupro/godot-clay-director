@@ -1,0 +1,10 @@
+[configuration]
+entry_symbol = "gdext_rust_init"
+compatibility_minimum = 4.4
+reloadable = false
+
+[libraries]
+windows.x86_64 = "clay_rs.windows.x86_64.dll"
+linux.x86_64 = "libclay_rs.linux.x86_64.so"
+linux.arm64 = "libclay_rs.linux.arm64.so"
+macos = "libclay_rs.macos.dylib"

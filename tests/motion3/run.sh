@@ -5,6 +5,7 @@
 # Godot run is started with, a lock for example: it is held for one part and let go before the next.
 #   LONG=1 run.sh fix pipeline   also the few takes that are left out because one alone takes minutes (900 s for a part), and how long each part took.
 #   run.sh refs [set ...]   writes the references and stops, no Godot: do it first when this whole script is to be run under a lock.
+#   run.sh native   the compiled part (native/clay_rs) against the same calculation in GDScript, to the last bit; left out where it is not built.
 set -uo pipefail
 cd "$(dirname "$0")/../.."; ROOT="$(pwd -W 2>/dev/null || pwd)"
 # shellcheck disable=SC1091
@@ -12,17 +13,17 @@ cd "$(dirname "$0")/../.."; ROOT="$(pwd -W 2>/dev/null || pwd)"
 G="${GODOT:-godot}"; REF="$(bash tools/fetch_cozyclay_ref.sh)" || exit 2
 T=out/test/motion3; mkdir -p "$T"; export CCLAY_POSE_WASM=0
 ONLY_REFS=""; [ "${1:-}" = refs ] && { ONLY_REFS=1; shift; }
-SETS=("$@"); if [ $# = 0 ]; then for t in joints hands pose channels compile qa fix spec pipeline repair rigs take figure player moves posing own tools kept texts source samples views pose_ops physics; do [ -f "tests/motion3/test_$t.gd" ] && SETS+=("$t"); done; fi
+SETS=("$@"); if [ $# = 0 ]; then for t in joints hands pose channels compile qa fix spec pipeline repair rigs take figure player moves posing own tools kept texts source samples views pose_ops physics native; do [ -f "tests/motion3/test_$t.gd" ] && SETS+=("$t"); done; fi
 declare -A PARTS=([fix]=6 [spec]=3 [pipeline]=8 [repair]=2 [kept]=2)
 # rig import, the figures and posing by hand are compared with the original on three.js
 case " ${SETS[*]} " in *" rigs"*|*" figure"*|*" posing"*) bash tools/fetch_three_ref.sh > /dev/null || exit 2 ;; esac
 # a reference is written again only when its script changes (the original is pinned by its checksum)
-for s in "${SETS[@]}"; do t="${s%%:*}"
+for s in "${SETS[@]}"; do t="${s%%:*}"; [ "$t" = native ] && t=compile      # its takes are those
   key="$(cat "tests/motion3/ref_$t.mjs" tests/motion3/cases.mjs tests/motion3/broken.mjs tests/motion3/mended.mjs tests/motion3/noise.mjs tests/motion3/spec_cases.mjs tools/fetch_cozyclay_ref.sh tools/fetch_three_ref.sh 2> /dev/null | sha256sum | cut -c1-64)"
   if [ -f "$T/$t.json" ] && [ "$(cat "$T/$t.key" 2>/dev/null)" = "$key" ]; then continue; fi
   rm -f "$T/$t.key"; node "tests/motion3/ref_$t.mjs" "$REF/src" "$T/$t.json" > "$T/$t.ref.log" 2>&1 && echo "$key" > "$T/$t.key" || { echo "[$t] no reference:"; tail -3 "$T/$t.ref.log"; }
 done
-if [ -n "$ONLY_REFS" ]; then rc=0; for s in "${SETS[@]}"; do t="${s%%:*}"; [ -f "$T/$t.key" ] && grep -a "^\[ref\]" "$T/$t.ref.log" || { echo "[$t] no reference"; rc=1; }; done; exit $rc; fi
+if [ -n "$ONLY_REFS" ]; then rc=0; for s in "${SETS[@]}"; do t="${s%%:*}"; [ "$t" = native ] && t=compile; [ -f "$T/$t.key" ] && grep -a "^\[ref\]" "$T/$t.ref.log" || { echo "[$t] no reference"; rc=1; }; done; exit $rc; fi
 FAILS=0; NOTES="$T/notes.txt"; : > "$NOTES"
 part() { # set, share ("" or 2/6), log
   # a parse error would leave Godot waiting: check the script first
@@ -30,7 +31,20 @@ part() { # set, share ("" or 2/6), log
   timeout "${CLAY_LIMIT:-$([ -n "${LONG:-}" ] && echo 900 || echo 170)}" "$G" --headless --path . -s "res://tests/motion3/test_$1.gd" -- ref="$ROOT/$T/$1.json" ${2:+part=$2} ${LONG:+long=1} > "$3" 2>&1
 }
 export -f part; export G ROOT T LONG="${LONG:-}"
+native() { # no reference and no tolerance: what the library makes against what the scripts make
+  local p f log rc
+  for p in num pose touch curves "moves threads" "moves size=0.8" cases:1/3 cases:2/3 cases:3/3; do
+    case "$p" in moves*|cases*) f=test_native.gd ;; *) f="test_native_$p.gd"; p="" ;; esac
+    log="$T/${f%.gd}${p:+.${p//[ :=\/]/_}}.log"
+    # shellcheck disable=SC2086
+    ${CLAY_WRAP:-} timeout "${CLAY_LIMIT:-170}" "$G" --headless --path . -s "res://tests/motion3/$f" -- $p > "$log" 2>&1; rc=$?
+    grep -aq "no library:" "$log" && { echo "[native] left out: the compiled part is not built here (bash native/build.sh)"; return; }
+    grep -a "FAIL\|DONE fails=\|ERROR\|res://.*gd:" "$log" | head -40
+    [ $rc = 0 ] && grep -aq "DONE fails=0" "$log" || { echo "[native ${f%.gd} $p] FAILED (exit $rc)"; FAILS=$((FAILS + 1)); }
+  done
+}
 for s in "${SETS[@]}"; do
+  [ "$s" = native ] && { native; continue; }
   t="${s%%:*}"; cat "$T/$t.ref.log"; SHARES=(); n="${PARTS[$t]:-1}"
   if [ "$s" != "$t" ]; then SHARES=("${s#*:}"); elif [ "$n" -gt 1 ]; then for k in $(seq "$n"); do SHARES+=("$k/$n"); done; else SHARES=(""); fi
   for p in "${SHARES[@]}"; do

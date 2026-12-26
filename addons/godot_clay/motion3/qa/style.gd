@@ -3,7 +3,6 @@ extends RefCounted
 ## and a body that floats are errors. Ported from CozyClay 3.3.10 src/motion3/qa/style.js (AGPL-3.0-or-later).
 ## i is an index of m.frames; runs are [[a, b]] of such indexes.
 
-const M := preload("res://addons/godot_clay/motion3/compiler/math.gd")
 const JS := preload("res://addons/godot_clay/motion3/js.gd")
 const Sk := preload("res://addons/godot_clay/motion3/compiler/skeleton.gd")
 const Motion := preload("res://addons/godot_clay/motion3/compiler/motion.gd")
@@ -108,19 +107,19 @@ static func float_checks(m: Motion, runs: Array) -> Array:
 		for f in range(r[0], r[1] + 1): issues.append(Sev.issue("FLOAT", "no foot on the ground f%d-f%d, hips fall at %d%% of g" % [r[0] + m.f0, r[1] + m.f0, JS.round_i(maxf(0.0, 1.0 - missing) * 100.0)], f, missing, FLOAT_LIMIT))
 	return issues
 
-static func _bend_at(sk: Sk, s: Sk.State, b: Array) -> float: return M.angle(s.P[sk.index[b[2]]] - s.P[sk.index[b[1]]], s.P[sk.index[b[3]]] - s.P[sk.index[b[2]]])
 
 ## The style checks the spec opted into by naming their limit; `limits` is QA's merged with them.
 static func style_checks(m: Motion, checks: Dictionary, limits: Dictionary) -> Array:
 	var own: Dictionary = checks.get("limits", {}); var issues := []; var push := Sev.pusher(issues); var n := m.frames.size()
 	if own.is_empty(): return issues
+	var knees := G.bends(m.sk, m.frames, BENDS[0].slice(1) + BENDS[1].slice(1)) if own.has("knee") else PackedFloat64Array()
 	for k: Dictionary in kinematics(m):
 		var vk := "speedCore" if k.core else "speedLimb"; var ak := "accCore" if k.core else "accLimb"
 		for f in range(1, n):
 			if own.has(vk) and k.v[f] > limits[vk]: push.call("SPEED", "%s %.1f cm/frame" % [k.j, k.v[f] * 100.0], f, k.v[f], limits[vk])
 			if own.has(ak) and f > 1 and k.a[f] > limits[ak] and not is_pop(k, f, limits[ak]): push.call("ACC", "%s accel %.2f cm/f^2" % [k.j, k.a[f] * 100.0], f, k.a[f], limits[ak])
 	if own.has("knee"): for f in n: for b: Array in BENDS.slice(0, 2):
-		var deg := _bend_at(m.sk, m.frames[f].s, b)
+		var deg := knees[f * 2 + (0 if b[0] == "knee_l" else 1)]
 		if deg > limits.knee: push.call("KNEE", "%s knee bent %.0fdeg" % ["Left" if b[0] == "knee_l" else "Right", deg], f, deg, limits.knee)
 	if own.has("balance"):
 		var at := balance_frames(m, checks.get("supports", []))
@@ -147,11 +146,11 @@ static func observe_motion(m: Motion, checks := {}) -> Dictionary:
 	var air := air_runs(m, supports).slice(0, 4).map(func(r: Array) -> Array: return [r[0] + f0, r[1] + f0])
 	if outside.size(): balance.outside = outside
 	if air.size(): balance.air = air
-	var bend := {}
+	var bend := {}; var at_bend := 0; var degs := G.bends(m.sk, m.frames, BENDS[0].slice(1) + BENDS[1].slice(1) + BENDS[2].slice(1) + BENDS[3].slice(1))
 	for b: Array in BENDS:
 		var best := 0.0; var where := f0
-		for f in m.frames.size(): var d := _bend_at(m.sk, m.frames[f].s, b); if d > best: best = d; where = f + f0
-		bend[b[0]] = [JS.round_i(best), where]
+		for f in m.frames.size(): var d := degs[f * 4 + at_bend]; if d > best: best = d; where = f + f0
+		bend[b[0]] = [JS.round_i(best), where]; at_bend += 1
 	var out := {"units": "[value, frame]; speed m/s, accel m/s^2, balance m inside the feet (< 0 outside), bend deg (0 straight)", "peaks": peaks, "balance": balance, "bend": bend}
 	var relaxed := Relaxed.relaxed_checks(m, checks)
 	if relaxed.size(): out.relaxed = relaxed

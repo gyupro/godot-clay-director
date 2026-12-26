@@ -9,6 +9,7 @@ const JS := preload("res://addons/godot_clay/motion3/js.gd")
 const V := preload("res://addons/godot_clay/motion3/v64.gd")
 const Sk := preload("res://addons/godot_clay/motion3/compiler/skeleton.gd")
 const Rhythm := preload("res://addons/godot_clay/motion3/compiler/gait_rhythm.gd")
+const Native := preload("res://addons/godot_clay/native/native.gd")
 const WP := preload("res://addons/godot_clay/motion3/compiler/walk_pelvis.gd")
 const STRIKE_DF := [6.0, 4.0]
 const TOE_OFF := 50.0
@@ -38,6 +39,7 @@ const LAND_AT := 0.22
 const LAND_BACK := 0.12
 const LAND_ABOVE := 0.03
 const PITCH_MAX := 50.0
+const KEPT := 16                    # walks a skeleton remembers
 const HOLD_ALL := ["root", "yaw", "roll", "foot_l", "foot_r", "fyaw_l", "fyaw_r", "spine_yaw", "spine_roll", "spine_pitch", "aswing_l", "aswing_r", "abend_l", "abend_r", "wflex_l", "wflex_r", "head_yaw"]
 
 static func _fwd(h: float) -> Array: return V.ry(h, [0.0, 0.0, 1.0])
@@ -59,6 +61,9 @@ static func walk(gen: Dictionary, keys: Array, sk: Sk, tag := "walk", refused :=
 	var f0: float = gen.f0; var st := state_at(keys, f0); var vary: Variant = gen.get("vary")
 	if st.get("foot_l") == null or st.get("foot_r") == null or st.get("root") == null: refused.append("MOTION_SPEC_INVALID: walk needs foot_l, foot_r and root keyed before f0"); return []
 	if vary != null and not (JS.is_num(vary) and vary >= 0 and vary <= 2): refused.append("MOTION_SPEC_INVALID: %s vary must be a number from 0 (every step the same) to 2, got %s" % [tag, JSON.stringify(vary)]); return []
+	# an "auto" length, a fit and the compile ask for the same walk one after the other: nothing but this decides it
+	var made: Dictionary = sk.cache.get_or_add("walks", {}); var asked := [gen.duplicate(true), st.duplicate(true), tag, Native.core() != null]
+	if made.has(asked): return made[asked].duplicate(true)
 	var rest := func(j: String) -> Array: return sk.rest64[sk.index[j]]
 	var ank: float = rest.call("LeftFoot")[1]; var stand_y: float = rest.call("Hips")[1]; var foot_rest := {"l": V.sub(rest.call("LeftToeBase"), rest.call("LeftFoot")), "r": V.sub(rest.call("RightToeBase"), rest.call("RightFoot"))}
 	var sole := sk.sole_heel(); var heel_off := [0.0, sole[1] - ank, -sole[0]]; var flat_at := {"l": -INF, "r": -INF}
@@ -73,8 +78,11 @@ static func walk(gen: Dictionary, keys: Array, sk: Sk, tag := "walk", refused :=
 	var h: Array = w.heading if w.get("heading") else [st.get("yaw", 0.0), st.get("yaw", 0.0)]; var h0: float = h[0]; var h1: float = h[1]
 	var hs := func(s: float) -> float: return h0 + (h1 - h0) * WP.ease01((s - w.get("turnFrom", 0.0)) / w.turnDistance)
 	var c0 := V.scale(V.add(st.foot_l, st.foot_r), 0.5); c0[1] = 0.0; var path := [c0]
-	for i in 4000: path.append(V.add(path[i], V.scale(_fwd(hs.call(i * 0.01)), 0.01)))
-	var c := func(s: float) -> Array: return path[clampi(JS.round_i(s / 0.01), 0, path.size() - 1)]
+	# 40 m at most, a centimetre at a time, as far as somebody asks
+	var c := func(s: float) -> Array:
+		var at_cm := clampi(JS.round_i(s / 0.01), 0, 4000)
+		for i in range(path.size() - 1, at_cm): path.append(V.add(path[i], V.scale(_fwd(hs.call(i * 0.01)), 0.01)))
+		return path[at_cm]
 	var foot_at := func(s: float, k: String) -> Array: var p := V.add(c.call(s), V.scale(_left(hs.call(s)), (1.0 if k == "l" else -1.0) * half)); p[1] = ank; return p
 	var stance := {"l": -0.07, "r": 0.07}; var state := {"foot_l": st.foot_l, "foot_r": st.foot_r, "fyaw_l": st.get("fyaw_l", h0), "fyaw_r": st.get("fyaw_r", h0)}
 	var r0: float = st.get("roll", 0.0); var sr0: float = st.get("spine_roll", 0.0); var sp0: float = st.get("spine_pitch", 0.0)
@@ -139,6 +147,8 @@ static func walk(gen: Dictionary, keys: Array, sk: Sk, tag := "walk", refused :=
 		for k: Dictionary in out: k.erase("swung")
 	from[0] = tag + " end"
 	at.call(t_end, state_at(out, t_end))
+	if made.size() >= KEPT: made.clear()
+	made[asked] = out.duplicate(true)
 	return out
 
 static var _fill := RegEx.create_from_string("^(fill(#|$)|pass$)")

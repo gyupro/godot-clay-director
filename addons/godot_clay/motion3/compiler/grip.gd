@@ -110,7 +110,9 @@ static func grip_hand(m: Motion, s: Sk.State, side: String, k: String, c: Dictio
 	var ax := L.palm_axes(sk, s, side); var roll := M.norm(_flat(ax.y, ax.x)); var neutral := s.R[fa] * (sk.rest_world_rot[fa].transposed() * sk.rest_world_rot[h])
 	var twist: float = AO.wrist_need(neutral, s.R[h], M.norm(s.P[h] - s.P[fa]), neutral * (s.R[h].transposed() * ax.y)).twist
 	var palm := {"pos": at, "R": _comfortable(_grip_frame(side, ax.x, roll, c.get("yaw", 0.0), axis), roll, twist)}
-	var aim := Hold.Aim.new(sk, s, side, palm, {"pos": at, "R": ax}, on.w, "palm"); var need := {}
+	var rig := L.rig_of(sk); var need := {}
+	if rig: var got := Hold.taken(rig, s, side, palm, {"pos": at, "R": ax}, on.w, "palm", ITER, "plane"); diag["grip_" + k] = {"w": on.w, "twist": got[2], "flex": got[3], "dev": got[4]}; return
+	var aim := Hold.Aim.new(sk, s, side, palm, {"pos": at, "R": ax}, on.w, "palm")
 	for i in ITER:
 		# the elbow keeps the plane the arm had, the fingers' point goes back where the fit put it
 		L.two_bone(sk, s, a, fa, h, aim.wrist_at(s.R[h] if i else aim.goal), aim.plane, AO.ELBOW_REST, "elbow")

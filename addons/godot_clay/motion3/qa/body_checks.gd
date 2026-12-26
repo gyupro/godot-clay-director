@@ -10,8 +10,11 @@ const ARM_BONES := ["LeftArm", "RightArm", "LeftForeArm", "RightForeArm", "LeftH
 static func body_checks(m: Motion, limits: Dictionary, push: Callable, allowed: Callable) -> void:
 	var body := Body.body_for(m.sk)
 	if body == null: return
-	for f in m.frames.size(): for n: String in ARM_BONES:
-		var b: int = m.sk.index[n]; var hit := Body.limb_depth(body, m.sk, m.frames[f].s, b)
-		if hit.into < 0: continue
-		var part := Floor.region_of(m.sk, b); var into := Floor.region_of(m.sk, hit.into); var own: Variant = allowed.call(part, into); var most: float = maxf(own if own != null else 0.0, limits.skin)
-		if hit.depth > most: push.call("BODY", "%s into %s" % [part, into], f, hit.depth, most)
+	var bones := PackedInt32Array(ARM_BONES.map(func(n: String) -> int: return m.sk.index[n]))
+	for f in m.frames.size():
+		var hits := Body.limb_depths(body, m.sk, m.frames[f].s, bones)
+		for i in bones.size():
+			var b := bones[i]; var hit: Dictionary = hits[i]
+			if hit.into < 0: continue
+			var part := Floor.region_of(m.sk, b); var into := Floor.region_of(m.sk, hit.into); var own: Variant = allowed.call(part, into); var most: float = maxf(own if own != null else 0.0, limits.skin)
+			if hit.depth > most: push.call("BODY", "%s into %s" % [part, into], f, hit.depth, most)
