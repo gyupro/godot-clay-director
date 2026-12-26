@@ -15,7 +15,8 @@ log="out/cc/$film/run_$mode.log"; mkdir -p "out/cc/$film"
 quiet() { grep -v '^$\|^Godot Engine\|^D3D12\|^Vulkan\|leaked at exit\|PagedAllocator\|paged_allocator\|BUG: Unreferenced\|string_name.cpp' | cut -c1-${wide:-600}; }
 # when the kit itself does not compile Godot waits for ever: that one program is ended (not the queue in front of it, which has to give the graphics card back)
 BROKEN='Failed to load script "res://demo/cozy/kit/film.gd"'
-stop() { if command -v powershell >/dev/null; then powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"name like 'Godot%'\" | Where-Object { \$_.CommandLine -like '*kit/film.gd*film=$film *' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force }" >/dev/null 2>&1; else pkill -f "kit/film.gd.*film=$film "; fi; }
+# ends this run's own program only: others may draw the same film from another folder
+stop() { local mine="film=$film *"; [ -n "$turn" ] && mine="turn=$(cygpath -m "$turn" 2>/dev/null || echo "$turn")"; if command -v powershell >/dev/null; then powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \"name like 'Godot%'\" | Where-Object { \$_.CommandLine -like '*kit/film.gd*$mine' } | ForEach-Object { Stop-Process -Id \$_.ProcessId -Force }" >/dev/null 2>&1; else pkill -f "kit/film.gd.*${mine% \*}( |\$)"; fi; }
 # The line for the graphics card (CLAY_WRAP) is joined only when the film is read, its set built and its motions made: film.gd asks (<turn>.ask), draws when it is told
 # to (<turn>.go) and says when it is over. Who has the turn holds it as long as the program lives; who draws too long is ended.
 turn=""

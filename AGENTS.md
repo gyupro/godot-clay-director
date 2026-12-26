@@ -14,6 +14,7 @@ Every value is a pure function of the frame number, so a single still equals tha
 | Shot list, cut list (OTIO), USD camera, prompts for a video AI | docs/reference.md "샷과 내보내기": GDScript calls, no command |
 
 `docs/reference.md` (Korean) is the full reference. This file is the working loop, the recipes and the traps.
+**Changing the engine itself? Read `CODING.md` first**: movement calculations in Rust, everything else in Godot, and the other rules.
 Look up exact keys there: camera blocks "카메라 블록 레퍼런스", cues "모션 › 큐 시트", motion specs "모션 3", look "CozyClay 룩".
 
 ## 1. Setup (once per machine)

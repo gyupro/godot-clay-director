@@ -563,8 +563,8 @@ bash tests/motion3/run.sh native      # both ways against each other; says so an
 CLAY_NATIVE=0 godot --headless ...    # this run without the library
 ```
 
-- `build.sh` puts one file for the computer it runs on beside `addons/godot_clay/native/native.gd` and nothing else has to be set. Built and tested on Windows
-  only; Linux and macOS are written down in `clay_rs.gdextension` but were never tried. The library is not in the repository.
+- The library for Windows is in the repository, so nothing has to be installed there. `build.sh` makes one for the computer it runs on, beside `addons/godot_clay/native/native.gd`,
+  and writes into `native/built.txt` which sources it was made from. Linux and macOS are written down in `clay_rs.gdextension` but were never tried.
 - In a script: `preload("res://addons/godot_clay/native/native.gd").core() != null` says whether it is in use.
 - Seconds for one take, first run, on a busy computer (all in GDScript as it was before / GDScript now / with the library / CozyClay 3.3.10 in Node):
   `walk_turn` 2.6 / 1.9 / 0.46 / 0.87, `sit_stand` 2.2 / 2.2 / 0.31 / 0.39. The five takes of the film `truck`: 66 / 36 / 11 (no counterpart in Node).

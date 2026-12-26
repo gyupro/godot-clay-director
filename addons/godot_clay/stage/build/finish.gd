@@ -66,10 +66,27 @@ static func _dressed(m: Material) -> Material:
 	if "#define CLAY_FADED\n" in m.shader.code and not "#define CLAY_GLASS\n" in m.shader.code and not "#define CLAY_CUTOUT\n" in m.shader.code and not m.has_meta("clay_card"): out.next_pass = _depth_of()
 	return out
 static func _surface(n: GeometryInstance3D) -> void:
+	if n.has_meta("clay_lines"): _strips(n); return
 	if n.material_override != null: n.material_override = _dressed(n.material_override); return
 	if n is MeshInstance3D and n.mesh != null: for i in n.mesh.get_surface_count(): var m: Material = n.get_active_material(i); if m != null: n.set_surface_override_material(i, _dressed(m))
+## A thing's own lines (rig_model.gd _ink_mesh: a mesh of lines, one pixel wide) as strips turned to the camera, in the ink of the finish: own_lines.gdshader.
+static var _ink: ShaderMaterial
+static func _strips(n: MeshInstance3D) -> void:
+	if n.has_meta("clay_plain_mesh"): return
+	if _ink == null: var c := Color.html(TOON.line); _ink = ShaderMaterial.new(); _ink.shader = preload("res://addons/godot_clay/stage/build/own_lines.gdshader"); _ink.set_shader_parameter("line_ink", Vector3(c.r, c.g, c.b)); _ink.set_shader_parameter("line_width", TOON.width)
+	var from := n.mesh.surface_get_arrays(0); var at: PackedVector3Array = from[Mesh.ARRAY_VERTEX]; var a := []; a.resize(Mesh.ARRAY_MAX); var bones: Variant = from[Mesh.ARRAY_BONES]; var share: Variant = from[Mesh.ARRAY_WEIGHTS]
+	var pos := PackedVector3Array(); var way := PackedVector3Array(); var uv := PackedVector2Array(); var on := PackedInt32Array(); var by := PackedFloat32Array(); var faces := PackedInt32Array()
+	for i in range(0, at.size(), 2):
+		var d := (at[i + 1] - at[i]).normalized(); var k := pos.size(); faces.append_array([k, k + 1, k + 2, k + 1, k + 3, k + 2])
+		for end in 2: for side: float in [-1.0, 1.0]:
+			pos.append(at[i + end]); way.append(d); uv.append(Vector2(side, end * 2.0 - 1.0))
+			if bones != null: on.append_array(bones.slice((i + end) * 4, (i + end) * 4 + 4)); by.append_array(share.slice((i + end) * 4, (i + end) * 4 + 4))
+	a[Mesh.ARRAY_VERTEX] = pos; a[Mesh.ARRAY_NORMAL] = way; a[Mesh.ARRAY_TEX_UV] = uv; a[Mesh.ARRAY_INDEX] = faces
+	if bones != null: a[Mesh.ARRAY_BONES] = on; a[Mesh.ARRAY_WEIGHTS] = by
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); m.surface_set_material(0, _ink); n.set_meta("clay_plain_mesh", n.mesh); n.mesh = m
 ## The plain draw again, on everything under `root`. The stage itself is put up again by stage_set.gd build.
 static func undress(root: Node3D) -> void:
 	for n: Node in root.find_children("*", "GeometryInstance3D", true, false):
-		if n.material_override != null and n.material_override.has_meta("clay_plain"): n.material_override = n.material_override.get_meta("clay_plain")
+		if n.has_meta("clay_plain_mesh"): n.mesh = n.get_meta("clay_plain_mesh"); n.remove_meta("clay_plain_mesh")
+		elif n.material_override != null and n.material_override.has_meta("clay_plain"): n.material_override = n.material_override.get_meta("clay_plain")
 		elif n is MeshInstance3D and n.mesh != null: for i in n.mesh.get_surface_count(): var m: Material = n.get_surface_override_material(i); if m != null and m.has_meta("clay_plain"): n.set_surface_override_material(i, m.get_meta("clay_plain"))

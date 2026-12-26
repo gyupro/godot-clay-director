@@ -86,13 +86,14 @@ The ISC licence of earcut, Copyright (c) Mapbox:
 
 ## Linked into the compiled part (`native/clay_rs`, optional, built by `native/build.sh`)
 
-The sources are not contained here: Cargo fetches them from crates.io, the versions and checksums are in `native/clay_rs/Cargo.lock`. A built library
-(`addons/godot_clay/native/*clay_rs*`) contains code of them; whoever passes one on also passes on where their source is: the links below.
+The built library for Windows (`addons/godot_clay/native/clay_rs.windows.x86_64.dll`) contains code of the first three rows. Their sources are not contained here: Cargo
+fetches them from crates.io, the versions and checksums are in `native/clay_rs/Cargo.lock`. Whoever passes a built library on also passes on these links.
 
 | What | Licence | Where |
 |---|---|---|
 | godot-rust: godot, godot-core, godot-ffi, godot-cell, godot-macros, godot-bindings, godot-codegen 0.5.6, gdextension-api 0.5.2 | MPL-2.0 (<https://www.mozilla.org/MPL/2.0/>), used unchanged | <https://github.com/godot-rust/gdext> |
-| glam 0.32.1 | MIT or Apache-2.0 | <https://github.com/bitshifter/glam-rs> |
+| glam 0.32.1 | MIT or Apache-2.0, by the glam-rs authors; the MIT text is the one above | <https://github.com/bitshifter/glam-rs> |
+| The Rust standard library | MIT or Apache-2.0, Copyright (c) The Rust Project Contributors; the MIT text is the one above | <https://github.com/rust-lang/rust> |
 | Only while building: proc-macro2, quote, heck, nanoserde (MIT or Apache-2.0), nanoserde-derive (MIT), unicode-ident ((MIT or Apache-2.0) and Unicode-3.0), venial (MIT) | see left | crates.io |
 
 `pose.rs`, `arm.rs` and `limb.rs` follow CozyClay 3.3.10's `native/pose-rs` (AGPL-3.0-or-later).

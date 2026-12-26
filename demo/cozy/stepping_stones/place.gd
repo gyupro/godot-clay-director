@@ -30,7 +30,7 @@ const ROCKS := [
 	["block-low", 0, [[3.22, 0.442, 0.1], [3.285, 0.407, 0.22], [3.362, 0.347, 0.1], [3.318, 0.304, 0.3], [3.222, 0.349, 0.2], [3.1, 0.2, -0.05], [3.4, 0.2, -0.05]]],
 	["boulder", 0, [[1.83, 2.018, -16.5], [5.95, 2.701, -16.0], [4.76, 0.421, -17.2], [2.183, 0.34, -18.6], [2.104, 3.419, -17.0], [3.352, 4.025, -18.6], [4.543, 3.761, -18.0], [2.11, 2.02, -20.41], [4.07, 2.62, -19.49], [2.34, 0.28, -21.11]]]]
 ## Round soft bodies: middle, size, turn.
-const HUMPS := [[[-22.6, 7.8, -32.0], [17.0, 15.5, 10.0], [0, 0, 0]], [[-7.8, 4.7, -31.0], [23.9, 13.8, 14.0], [0, 0, 0]], [[3.73, 2.75, -24.4], [14.4, 6.8, 12.0], [0, 0, 6]], [[7.78, 4.3, -28.0], [22.0, 13.4, 13.0], [0, 0, 0]], [[20.85, 2.77, -27.0], [12.0, 7.4, 9.4], [0, 0, 0]], [[-15.0, 0.9, -31.5], [28.0, 6.0, 6.0], [0, 0, 0]], [[13.0, 0.6, -31.0], [26.0, 5.0, 6.0], [0, 0, 0]]]
+const HUMPS := [[[-22.6, 7.8, -32.0], [17.0, 15.5, 10.0], [0, 0, 0]], [[-7.8, 4.7, -31.0], [23.9, 13.8, 14.0], [0, 0, 0]], [[3.9, 2.95, -24.4], [15.6, 7.3, 12.0], [0, 0, 6]], [[7.78, 4.3, -28.0], [22.0, 13.4, 13.0], [0, 0, 0]], [[20.85, 2.77, -27.0], [12.0, 7.4, 9.4], [0, 0, 0]], [[-15.0, 0.9, -31.5], [28.0, 6.0, 6.0], [0, 0, 0]], [[13.0, 0.6, -31.0], [26.0, 5.0, 6.0], [0, 0, 0]]]
 const MOSS := [[[-1.36, 0.62, 2.37], [0.44, 0.11, 0.69], [-2.3, -0.8, 8.3]], [[2.48, 0.49, 2.26], [0.35, 0.11, 0.47], [2, 2.7, -1.2]], [[-1.05, 0.53, -2.16], [0.51, 0.08, 0.37], [-5.7, 2.4, -2.6]], [[0.9, 0.59, -3.21], [0.55, 0.12, 0.34], [3.2, 0.4, -6]], [[2.36, 0.77, -8.59], [0.62, 0.1, 0.43], [-2.2, 2.6, -0]]]
 # </tables>
 ## Trees: foot, height of the fork, thickness, turn, leaf clouds [x, y, z, w, h, d] from the foot, branches to [x, y, z].
@@ -75,11 +75,11 @@ static func _tree(s, t: Array) -> void:
 	for i: int in t[5].size(): var to := Vector3(t[5][i][0], t[5][i][1], t[5][i][2]); var from := Vector3(0, f * 0.96, 0); var d := to - from; var m := (from + to) / 2; parts.append(s.part("branch%d" % i, "cylinder", [w * 0.34, d.length(), w * 0.34], [m.x, m.y, m.z], bark, {"taper": 0.35, "rotation": s._along(d)}))
 	for i: int in t[4].size(): # leaves: a light ball and a dark one a little lower, which comes out below
 		var c: Array = t[4][i]; var leaf := func(id: String, y: float, col: String, k: int) -> Dictionary: return s.part(id + str(i), "blob", [c[3], c[4], c[5]], [c[0], c[1] - y * c[4], c[2]], s.seen(col, "front"), {"material": "foliage", "roundness": 0.1, "detail": {"amount": 0.7, "scale": k, "seed": r.randi_range(1, 9999)}})
-		parts.append_array([leaf.call("cloud", 0.0, "#54902c", 7), leaf.call("shade", 0.06, "#2c5f17", 7)])
+		parts.append_array([leaf.call("cloud", 0.0, "#5b9b2a", 7), leaf.call("shade", 0.06, "#417f17", 7)])
 	s.sculpt(t[0], t[1], parts)
 ## A bush: a rough green body, and a dark one in it that comes out in spots, more of them low down.
 static func _bush(s, i: int) -> Array:
 	var h: Array = HUMPS[i]; var soft := {"roundness": 0, "material": "foliage", "rotation": h[2]}
-	var out := [s.part("hump%d" % i, "blob", h[1], h[0], s.seen("#408020", "front"), soft.merged({"detail": {"amount": 0.5, "scale": 8, "seed": 11 + i}}))]
-	if i < 5: out.append(s.part("dark%d" % i, "blob", h[1], [h[0][0], h[0][1] - h[1][1] * 0.05, h[0][2]], s.seen("#1d5c13", "front"), soft.merged({"detail": {"amount": 0.5, "scale": 7, "seed": 31 + i}})))
+	var out := [s.part("hump%d" % i, "blob", h[1], h[0], s.seen("#3f7e17", "front"), soft.merged({"detail": {"amount": 0.45, "scale": 6, "seed": 11 + i}}))]
+	if i < 5: out.append(s.part("dark%d" % i, "blob", h[1], [h[0][0], h[0][1] - h[1][1] * 0.06, h[0][2]], s.seen("#1d6c0b", "front"), soft.merged({"detail": {"amount": 0.45, "scale": 5, "seed": 31 + i}})))
 	return out

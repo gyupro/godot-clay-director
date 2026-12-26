@@ -28,8 +28,8 @@
 **Examples**
 
 - [ ] Town square: the people
-- [ ] Truck: the smoke; the driver's left hand 30 cm off the wheel; the fall at the end goes through the floor; light closer to the original
-- [ ] Stepping stones: shapes of the rocks, moss and bushes closer to the original
+- [ ] Truck: the cab a little darker, the driver's build and the thin cigarette smoke closer to the original
+- [ ] Stepping stones: rocks, moss and bushes closer to the original; hands that sink into the carried child
 - [ ] CozyClay's other films: night chase, wheelbarrow, subway, maze court
 
 **Use**
@@ -67,8 +67,8 @@
 **예시**
 
 - [ ] 마을 광장: 사람 넣기
-- [ ] 트럭: 연기, 핸들에서 30 cm 떨어진 운전사 왼손, 바닥을 뚫는 마지막 넘어짐, 원본에 더 가까운 조명
-- [ ] 징검돌: 바위, 이끼, 덤불 모양을 원본에 더 가깝게
+- [ ] 트럭: 운전석을 조금 더 어둡게, 운전사 몸 모양과 가는 담배 연기를 원본에 더 가깝게
+- [ ] 징검돌: 바위, 이끼, 덤불 모양을 원본에 더 가깝게, 안을 때 아이 몸에 파묻히는 손
 - [ ] CozyClay의 나머지 영상: 밤 추격, 손수레, 지하철, 미로
 
 **쓰기**

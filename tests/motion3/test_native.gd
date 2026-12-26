@@ -29,6 +29,7 @@ func _initialize() -> void:
 		elif s.begins_with("cases") or s.begins_with("whole"): _cases(s.substr(6), only, s.begins_with("whole"))
 		elif s == "threads": _threads()
 		elif s.begins_with("film:"): _film(s.substr(5))
+	if sum[0] == 0.0: fails += 1; print("[native] nothing was compared")
 	print("[native] DONE fails=%d   %.1f s in GDScript, %.1f s compiled: %.1f times" % [fails, sum[0], sum[1], sum[0] / maxf(sum[1], 1e-3)]); Native._core = null; quit(1 if fails else 0)
 
 func _whole(spec: Dictionary, model: String, scene: Variant, own := false) -> Variant:
@@ -47,7 +48,9 @@ func _threads() -> void:
 		if not Native.on: return jobs.map(func(j: Callable) -> Variant: return j.call())
 		return jobs.map(func(j: Callable) -> Thread: var t := Thread.new(); t.start(j); return t).map(func(t: Thread) -> Variant: return t.wait_to_finish()))
 func _cases(part: String, only: String, whole := false) -> void:
-	var all: Array = JS.load_file(ProjectSettings.globalize_path("res://out/test/motion3/compile.json")); var rigs := {}; var p := part.split("/") if part != "" else PackedStringArray(["1", "1"])
+	var file := "res://out/test/motion3/compile.json"
+	if not FileAccess.file_exists(file): print("[native] no cases to compare: bash tests/motion3/run.sh refs compile"); fails += 1; return
+	var all: Array = JS.load_file(ProjectSettings.globalize_path(file)); var p := part.split("/") if part != "" else PackedStringArray(["1", "1"])
 	for i in all.size():
 		var c: Dictionary = all[i]; if i % int(p[1]) != int(p[0]) - 1 or only != "" and not only in c.name: continue
 		if whole: _both("%s %s, whole" % [c.rig, c.name], _whole.bind(c.spec, c.rig, c.scene)); continue

@@ -17,8 +17,8 @@ Left: CozyClay's own pictures, loaded from its repository and package. Right: ou
 | CozyClay | Clay Director |
 |---|---|
 | **Town square**<br><img src="https://raw.githubusercontent.com/HaD0Yun/CozyClay/v3.3.10/docs/images/readme/step-shoot.gif" width="355" alt="CozyClay: town square"> | [demo/cozy/town_shoot](demo/cozy/town_shoot/film.gd)<br><img src="docs/img/cozy/town.jpg" width="355" alt="Clay Director: town square"><br>The set is done, the people are missing |
-| **Truck at night**<br><img src="https://cdn.jsdelivr.net/npm/cozyclay@3.2.2/dist/media/truck-greybox-poster.jpg" width="355" alt="CozyClay: truck at night"> | [demo/cozy/truck](demo/cozy/truck/film.gd)<br><img src="docs/img/cozy/truck.jpg" width="355" alt="Clay Director: truck at night"><br>Rough: no smoke yet, a hand misses the wheel, the fall at the end goes through the floor |
-| **Pillar jump**<br><img src="https://cdn.jsdelivr.net/npm/cozyclay@3.2.2/dist/media/cozyclay-seedance-vs-greybox-poster.jpg" width="355" alt="CozyClay: pillar jump"> | [demo/cozy/pillar_jump](demo/cozy/pillar_jump/film.gd)<br><img src="docs/img/cozy/pillars.jpg" width="355" alt="Clay Director: pillar jump"> |
+| **Truck at night**<br><img src="https://cdn.jsdelivr.net/npm/cozyclay@3.2.2/dist/media/truck-greybox-poster.jpg" width="355" alt="CozyClay: truck at night"> | [demo/cozy/truck](demo/cozy/truck/film.gd)<br><img src="docs/img/cozy/truck.gif" width="355" alt="Clay Director: truck at night"> |
+| **Pillar jump**<br><img src="https://cdn.jsdelivr.net/npm/cozyclay@3.2.2/dist/media/cozyclay-seedance-vs-greybox-poster.jpg" width="355" alt="CozyClay: pillar jump"> | [demo/cozy/pillar_jump](demo/cozy/pillar_jump/film.gd)<br><img src="docs/img/cozy/pillars.gif" width="355" alt="Clay Director: pillar jump"> |
 | **Stepping stones**<br><img src="https://raw.githubusercontent.com/HaD0Yun/CozyClay/v3.3.10/docs/images/readme/scene-stones.gif" width="355" alt="CozyClay: stepping stones"> | [demo/cozy/stepping_stones](demo/cozy/stepping_stones/film.gd)<br><img src="docs/img/cozy/stones.gif" width="355" alt="Clay Director: stepping stones"> |
 
 The photo-like halves in CozyClay's pictures come from a video AI (Seedance) that was given the clay film. We have not made that part.
@@ -61,7 +61,13 @@ bash demo/cozy/run.sh park film                 # out/cc/park/park.mp4
 
 The other films: `stepping_stones`, `truck`, `pillar_jump`, `town_shoot`, `town_stage`, `town_move`.
 
-**Optional: the Rust part.** The slowest movement calculations are also written in Rust. The result is the same to the last bit, only faster. Install [Rust](https://rustup.rs/) and run `bash native/build.sh` once. Without it everything still works. Only built on Windows so far.
+**The Rust part.** The slowest movement calculations are also written in Rust: the same result to the last bit, only faster.
+
+- **Windows:** nothing to do. The built file is in the repository.
+- **Build it yourself** (Linux, macOS, or after a change): install [Rust](https://rustup.rs/) and run `bash native/build.sh`. Linux and macOS are not tried yet.
+- **Without it** everything still works, only slower. `CLAY_NATIVE=0` switches it off.
+
+The rules for changing the code are in [CODING.md](CODING.md).
 
 To use it in your own project, copy the folder `addons/godot_clay`.
 

@@ -114,8 +114,10 @@ func _set_frame(f: int) -> void:
 	else: var c := play.camera(f); cam.transform = Transform3D(c.basis, c.pos); cam.fov = c.fov; _aside(c.shift, c.fov)
 ## The picture is a part of a wider one: the lens looks at a place `shift` (parts of its width and height) right and down of its middle.
 var _is_aside := false
+var _told := false
 func _aside(shift: Vector2, fov: float) -> void:
 	if shift != Vector2.ZERO: var tall := 2.0 * cam.near * tan(deg_to_rad(fov) / 2.0); cam.set_frustum(tall, Vector2(-shift.x * tall * port.size.x / port.size.y, shift.y * tall), cam.near, cam.far); _is_aside = true
+	elif cam.projection == Camera3D.PROJECTION_FRUSTUM and not _is_aside and not _told: _told = true; print("film: the film turns the camera's lens aside itself. The word for it is \"shift\": [right, down] of a shot (parts of the width and height). Glows follow the lens by themselves: do not set them aside")
 	elif _is_aside: cam.projection = Camera3D.PROJECTION_PERSPECTIVE; _is_aside = false
 var _warm := false
 func _picture(f: int) -> Image:
