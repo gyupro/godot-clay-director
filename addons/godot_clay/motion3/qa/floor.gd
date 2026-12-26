@@ -38,7 +38,7 @@ static func body_skin(sk: Sk, spacing := SPACING) -> Variant:
 	sk.cache[key] = out
 	return out
 
-## The same points in the compiled part (native/clay_rs/src/touch.rs ClaySkin), or null without it or without a fitted body.
+## The same points in the compiled part (native/clay_rs/src/touch.rs ClayNativeSkin), or null without it or without a fitted body.
 static func core_skin(sk: Sk, spacing := SPACING) -> Object:
 	if Native.core() == null: return null
 	var key := "core_skin%s" % spacing

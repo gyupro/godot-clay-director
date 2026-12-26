@@ -31,6 +31,8 @@
 
 **1.9** 아직 GDScript에만 있는 코어도 있습니다. 손 목표점, 들고 있는 물건의 움직임, 고칠 방법 찾기, 검사 일부입니다. 여기를 고치는 사람이 Rust로 옮깁니다.
 
+**1.10** Rust가 Godot에 내놓는 클래스 이름은 모두 `ClayNative…`로 시작합니다. 스크립트의 상수와 이름이 겹치면 편집기에서 안 열립니다. `tests/test_opens.gd`가 이것을 확인합니다.
+
 ## 2. 같은 프레임이면 같은 그림
 
 **2.1** 모든 것은 프레임 번호로만 정해집니다. 앞 프레임을 기억하지 않습니다. 120번 프레임만 뽑아도 영상의 120번과 같습니다.
@@ -97,7 +99,7 @@
 
 | 고친 곳 | 돌릴 것 |
 |---|---|
-| Rust나 짝이 되는 GDScript | `bash native/build.sh`, `bash tests/motion3/run.sh native` |
+| Rust나 짝이 되는 GDScript | `bash native/build.sh`, `bash tests/motion3/run.sh native`, `tests/test_opens.gd` |
 | 동작 | `bash tests/motion3/run.sh <묶음>`, 묶음 이름은 `AGENTS.md`에 |
 | 세트, 물건, 조명 | `bash tests/stage/run.sh <묶음>` |
 | 예시들이 같이 쓰는 도구 | `demo/cozy`의 영상마다 `check`와 `draw` 한 번 |

@@ -23,7 +23,7 @@ struct Limb { radii: Vec<(f64, f64)>, skip: Vec<bool>, root: f64, end: i64 }
 /// body.gd's Body: made once for a rig, never changed.
 #[derive(GodotClass)]
 #[class(no_init, base = RefCounted)]
-pub struct ClayBody { step: f64, joints: usize, grids: Vec<Grid>, limbs: Vec<Option<Limb>> }
+pub struct ClayNativeBody { step: f64, joints: usize, grids: Vec<Grid>, limbs: Vec<Option<Limb>> }
 
 /// A pose as the grids read it: every joint's place, and each grid's bone with its turn and the grid's centre in the world.
 pub struct Pose<'a> { pub p: &'a [Vector3], r: Vec<B>, at: Vec<V> }
@@ -31,7 +31,7 @@ impl Pose<'_> { fn at(&self, j: usize) -> V { V::of(self.p[j]) } }
 
 pub struct Hit { pub depth: f64, pub into: i64, pub p: V, pub r: f64 }
 
-impl ClayBody {
+impl ClayNativeBody {
 	/// centres: what body.gd keeps with the pose, as long as there are grids; empty: read now.
 	pub fn pose<'a>(&self, p: &'a [Vector3], r: &Array<Basis>, centres: &[Vector3]) -> Option<Pose<'a>> {
 		if p.len() < self.joints || r.len() < self.joints { return None; }
@@ -108,7 +108,7 @@ impl ClayBody {
 fn far() -> Vector2 { Vector2::new(FAR as f32, -1.0) }
 
 #[godot_api]
-impl ClayBody {
+impl ClayNativeBody {
 	#[func]
 	fn centres(&self, p: PackedVector3Array, r: Array<Basis>) -> PackedVector3Array { self.pose(p.as_slice(), &r, &[]).map(|s| s.at.iter().map(|c| c.to()).collect()).unwrap_or_default() }
 	#[func]
@@ -151,7 +151,7 @@ impl ClayBody {
 		}).collect()
 	}
 }
-impl ClayBody {
+impl ClayNativeBody {
 	/// Dictionary keys as a list by bone, for what asks for the same bones many times.
 	fn named(&self, skip: &VarDictionary) -> Vec<bool> { let mut out = vec![false; self.joints]; for g in &self.grids { out[g.b] = skip.contains_key(g.b as i64); } out }
 }
@@ -166,7 +166,7 @@ const CHANGE: f64 = 2.0;
 const LOW: f64 = 0.09;
 const WING_PRICE: f64 = 400.0;
 
-struct Arm<'a> { body: &'a ClayBody, s: &'a Pose<'a>, a: i64, fa: i64, top: D3, e: D3, hand: D3, boxes: Vec<Bx>, thick: [f64; 2] }
+struct Arm<'a> { body: &'a ClayNativeBody, s: &'a Pose<'a>, a: i64, fa: i64, top: D3, e: D3, hand: D3, boxes: Vec<Bx>, thick: [f64; 2] }
 impl Arm<'_> {
 	/// _elbow: skin depth, depth in the boxes, height past LOW, height under the shoulder.
 	fn turned(&self, deg: f64, scene: bool) -> [f64; 4] {
@@ -228,7 +228,7 @@ struct Part { b: usize, hand: bool, pts: Vec<V>, reach: f64 }
 /// floor.gd's body_skin at one spacing, with the finger joints of both hands. Made once for a rig, never changed.
 #[derive(GodotClass)]
 #[class(no_init, base = RefCounted)]
-pub struct ClaySkin { joints: usize, parts: Vec<Part>, fingers: [Vec<usize>; 2], hands: [usize; 2], r: f64, past: f64 }
+pub struct ClayNativeSkin { joints: usize, parts: Vec<Part>, fingers: [Vec<usize>; 2], hands: [usize; 2], r: f64, past: f64 }
 
 const NEAR: f64 = 0.05; // qa/support.gd
 const HAND_REACH: f64 = 0.25;
@@ -237,7 +237,7 @@ const UPRIGHT: f64 = 0.99;
 const SKIN_REACH: f64 = 0.2;
 const TOP: f64 = 0.7; // qa/foot_checks.gd and qa/finger_collide.gd: a face whose outside looks this far up is a top
 
-impl ClaySkin {
+impl ClayNativeSkin {
 	/// geometry.gd finger_capsules: the ends of each phalanx.
 	fn capsules(&self, p: &[Vector3], side: usize) -> Vec<(V, V)> {
 		self.fingers[side].chunks_exact(4).flat_map(|j| (0..3).map(move |i| {
@@ -263,7 +263,7 @@ impl ClaySkin {
 }
 
 #[godot_api]
-impl ClaySkin {
+impl ClayNativeSkin {
 	/// floor.gd floor_depths: how deep each part of the skin, then each hand's fingers, goes under the floor; NAN where it cannot be deeper than `past`.
 	#[func]
 	fn depths(&self, p: PackedVector3Array, r: Array<Basis>, past: f64, reach: f64) -> PackedFloat64Array {
@@ -395,7 +395,7 @@ impl ClayNative {
 	/// body.gd's Body. grids: [bone, corner, dims, metres, centre, reach, the joint its axis ends at] each; limbs: [bone, [t, r, ..], the bones it may touch, root,
 	/// the joint its axis ends at]. null for what this does not foresee.
 	#[func]
-	fn touch_body(&self, step: f64, joints: i64, grids: VarArray, limbs: VarArray) -> Option<Gd<ClayBody>> {
+	fn touch_body(&self, step: f64, joints: i64, grids: VarArray, limbs: VarArray) -> Option<Gd<ClayNativeBody>> {
 		let joints = usize::try_from(joints).ok()?; let bone = |v: Option<Variant>| -> Option<usize> { usize::try_from(v?.try_to::<i64>().ok()?).ok().filter(|&b| b < joints) }; let end = |v: Option<Variant>| -> Option<i64> { v?.try_to::<i64>().ok().filter(|&b| b < joints as i64) };
 		let grids = grids.iter_shared().map(|g| -> Option<Grid> {
 			let g = g.try_to::<VarArray>().ok()?; let d = g.get(2)?.try_to::<Vector3i>().ok()?; let data = g.get(3)?.try_to::<PackedFloat32Array>().ok()?;
@@ -409,18 +409,18 @@ impl ClayNative {
 			for &b in l.get(2)?.try_to::<PackedInt32Array>().ok()?.as_slice() { if b >= 0 && (b as usize) < joints { skip[b as usize] = true; } }
 			all[bone(l.get(0))?] = Some(Limb { radii: radii.as_slice().chunks_exact(2).map(|t| (t[0], t[1])).collect(), skip, root: l.get(3)?.try_to_relaxed::<f64>().ok()?, end: end(l.get(4))? });
 		}
-		Some(Gd::from_object(ClayBody { step, joints, grids, limbs: all }))
+		Some(Gd::from_object(ClayNativeBody { step, joints, grids, limbs: all }))
 	}
 
 	/// floor.gd's skin. parts: [bone, whether it is a hand's, points, reach] each; hands: both wrists; fingers: 20 joints a hand, thumb to pinky, or none.
 	#[func]
-	fn touch_skin(&self, joints: i64, parts: VarArray, hands: PackedInt32Array, left: PackedInt32Array, right: PackedInt32Array, r: f64, past: f64) -> Option<Gd<ClaySkin>> {
+	fn touch_skin(&self, joints: i64, parts: VarArray, hands: PackedInt32Array, left: PackedInt32Array, right: PackedInt32Array, r: f64, past: f64) -> Option<Gd<ClayNativeSkin>> {
 		let joints = usize::try_from(joints).ok()?; let known = |l: &PackedInt32Array| -> Option<Vec<usize>> { l.as_slice().iter().map(|&b| usize::try_from(b).ok().filter(|&b| b < joints)).collect() };
 		let parts = parts.iter_shared().map(|e| -> Option<Part> {
 			let e = e.try_to::<VarArray>().ok()?; let b = usize::try_from(e.get(0)?.try_to::<i64>().ok()?).ok().filter(|&b| b < joints)?;
 			Some(Part { b, hand: e.get(1)?.try_to::<bool>().ok()?, pts: vecs(&e.get(2)?)?.as_slice().iter().map(|&q| V::of(q)).collect(), reach: e.get(3)?.try_to_relaxed::<f64>().ok()? })
 		}).collect::<Option<Vec<_>>>()?;
-		let hands = known(&hands)?; Some(Gd::from_object(ClaySkin { joints, parts, fingers: [known(&left)?, known(&right)?], hands: [*hands.first()?, *hands.get(1)?], r, past }))
+		let hands = known(&hands)?; Some(Gd::from_object(ClayNativeSkin { joints, parts, fingers: [known(&left)?, known(&right)?], hands: [*hands.first()?, *hands.get(1)?], r, past }))
 	}
 
 	/// finger_checks.gd over a take. frames: the joints' places on each; hands: 17 joints for each hand (hand_rows), sides: -1 left, 1 right; nine numbers a row:

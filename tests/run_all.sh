@@ -42,6 +42,7 @@ bash tests/parity.sh | tail -25; res "${PIPESTATUS[0]}" "parity"
 
 step "2 engine, scene bridge, files"
 timeout 120 "$GODOT" --headless --path . -s res://tests/test_rig.gd -- tmp="$T/files" 2>&1 | grep -a "^\[rig\]\|SCRIPT ERROR\|Parse Error"; res "${PIPESTATUS[0]}" "test_rig"
+timeout 120 "$GODOT" --headless --path . -s res://tests/test_opens.gd 2>&1 | grep -a "^\[opens\]\|Parse Error"; res "${PIPESTATUS[0]}" "test_opens"
 
 step "2b look: values against CozyClay"
 export COZYCLAY="${COZYCLAY:-$(npm root -g 2>/dev/null)/cozyclay}"

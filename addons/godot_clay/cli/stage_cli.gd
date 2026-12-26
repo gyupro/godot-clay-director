@@ -17,6 +17,7 @@ const Made := preload("res://addons/godot_clay/stage/made.gd")
 const Facts := preload("res://addons/godot_clay/stage/facts.gd")
 const Things := preload("res://addons/godot_clay/stage/things.gd")
 const Rig := preload("res://addons/godot_clay/cam_rig.gd")
+const Pictures := preload("res://addons/godot_clay/cli/pictures.gd")
 var args := {}
 var report := {}
 
@@ -61,22 +62,22 @@ func _draw(opened: Dictionary, frames: Array) -> String:
 	if DisplayServer.get_name() == "headless": return "a picture needs a window: run without --headless"
 	var scene: Dictionary = opened.scene; var want := str(args.get("stage_size", "")).split("x"); var size := Vector2i(int(want[0]), int(want[1])) if want.size() == 2 else SceneFile.size_of(scene.stage); if size.x < 16 or size.y < 16 or size.x > 8192 or size.y > 8192: return "a picture of %s pixels cannot be drawn" % args.stage_size
 	var Nodes := load("res://addons/godot_clay/stage/build/thing_nodes.gd"); var Lights := load("res://addons/godot_clay/stage/build/lights.gd"); var StageSet := load("res://addons/godot_clay/stage/build/stage_set.gd")
-	var port := SubViewport.new(); port.size = size; port.msaa_3d = Viewport.MSAA_4X; port.positional_shadow_atlas_size = 4096; port.render_target_update_mode = SubViewport.UPDATE_ALWAYS; port.own_world_3d = true; get_root().add_child(port); await process_frame          # what was put in before the first frame is not in the tree yet
+	var port := SubViewport.new(); port.size = size; port.msaa_3d = Viewport.MSAA_4X; port.positional_shadow_atlas_size = 4096; port.render_target_update_mode = SubViewport.UPDATE_ALWAYS; port.own_world_3d = true; get_root().add_child(port); Pictures.hurry(); await process_frame          # what was put in before the first frame is not in the tree yet
 	var root := Node3D.new(); port.add_child(root); var cam := Camera3D.new(); port.add_child(cam); cam.make_current(); cam.near = 0.1; cam.far = 100.0
 	var nodes: Dictionary = Nodes.build(root, scene.objects, opened.files); var lamps: Dictionary = Lights.build(root, scene.objects, nodes)
 	StageSet.build(root, scene.stage, {"theme": args.get("stage_theme", "dark"), "deck": scene.stage.get("floor", true) != false, "maps": opened.files}); if args.get("stage_finish") == "toon": load("res://addons/godot_clay/stage/build/finish.gd").dress(root)
 	var rig: RefCounted = null; if args.has("stage_camera"): rig = Rig.new(); if not rig.load_file(args.stage_camera): return "no camera blocks in %s" % args.stage_camera
-	var out: String = args.stage_out; DirAccess.make_dir_recursive_absolute(out.get_base_dir()); report.stills = []
+	var out: String = args.stage_out; DirAccess.make_dir_recursive_absolute(out.get_base_dir()); report.stills = []; var files := Pictures.new(); var warm := false
 	for f: int in frames:
 		Nodes.place(nodes, scene.objects, f, opened.take, {}, scene.characters); Lights.place(lamps, scene.objects, f, opened.take, {}, scene.characters); var from := "blocks"
 		if rig == null or not rig.apply_to(cam, f):
 			var v := SceneFile.view(opened, f, _boxes(nodes)); from = v["from"]; cam.fov = v.fov; cam.position = Vector3(v.pos[0], v.pos[1], v.pos[2]); var to := Vector3(v.look_at[0], v.look_at[1], v.look_at[2]); var way := to - cam.position
 			if way.length() > 1e-6: cam.look_at(to, Vector3.UP if absf(way.normalized().y) < 0.9999 else Vector3.FORWARD)
-		for i in 8: await process_frame
-		await RenderingServer.frame_post_draw
-		var name := out if frames.size() == 1 else "%s_f%04d.%s" % [out.get_basename(), f, out.get_extension()]; var bad := port.get_texture().get_image().save_png(name); if bad != OK: return "cannot write %s" % name
+		for i in (2 if warm else 10): await process_frame
+		await RenderingServer.frame_post_draw; warm = true
+		var name := out if frames.size() == 1 else "%s_f%04d.%s" % [out.get_basename(), f, out.get_extension()]; files.save(port.get_texture().get_image(), name)
 		report.stills.append({"frame": f, "file": name, "size": [size.x, size.y], "camera": {"from": from, "pos": [cam.position.x, cam.position.y, cam.position.z].map(func(v: float) -> float: return snappedf(v, 0.001)), "fov": snappedf(cam.fov, 0.01)}})
-	StageSet.remove(root); port.free(); return ""
+	StageSet.remove(root); port.free(); return files.done()
 static func _boxes(nodes: Dictionary) -> Array:
 	var out := []
 	for thing: Node3D in nodes.values():

@@ -19,6 +19,7 @@ const StageSet := preload("res://addons/godot_clay/stage/build/stage_set.gd")
 const Finish := preload("res://addons/godot_clay/stage/build/finish.gd")
 const Effects := preload("res://addons/godot_clay/look/clay_effects.gd")
 const ClayLook := preload("res://addons/godot_clay/look/clay_look.gd")
+const Pictures := preload("res://addons/godot_clay/cli/pictures.gd")
 const REF := "res://out/cc/ref/"
 var args := {}
 var play := Play.new()
@@ -42,7 +43,8 @@ func _run() -> String:
 	var bad := play.open(name, other); if bad != "": return bad
 	out = args.get("into", Play.OUT + name).trim_suffix("/") + "/"; DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out)); bad = play.rehearse(args.get("again") == "1", args.get("only", "")); if bad != "": return bad
 	if mode == "check": return _check(t0)
-	for s: String in play.said: print("! ", s.left(300))
+	if args.get("tell") == "1": _check(t0)          # the first part of a film says what check says, so nobody has to start Godot twice
+	else: for s: String in play.said: print("! ", s.left(300))
 	if DisplayServer.get_name() == "headless": return "pictures need a window: run without --headless"
 	await _turn(); var t1 := Time.get_ticks_msec()
 	await _put_up(_size("640x360" if mode in ["draw", "sheet"] else "%dx%d" % [play.film.get("size", [1280, 720])[0], play.film.get("size", [1280, 720])[1]]))
@@ -78,7 +80,7 @@ func _check(t0: int) -> String:
 
 # ------------------------------------------------------------------ the stage
 func _put_up(size: Vector2i) -> void:
-	port = SubViewport.new(); port.size = size; port.msaa_3d = Viewport.MSAA_4X; port.positional_shadow_atlas_size = 4096; port.render_target_update_mode = SubViewport.UPDATE_ALWAYS; port.own_world_3d = true; get_root().add_child(port); await process_frame
+	port = SubViewport.new(); port.size = size; port.msaa_3d = Viewport.MSAA_4X; port.positional_shadow_atlas_size = 4096; port.render_target_update_mode = SubViewport.UPDATE_ALWAYS; port.own_world_3d = true; get_root().add_child(port); Pictures.hurry(); await process_frame
 	stage = Node3D.new(); port.add_child(stage); cam = Camera3D.new(); port.add_child(cam); cam.make_current(); cam.near = 0.05; cam.far = float(play.film.get("far", 200.0)); var film := play.film; var objects: Array = play.set_of.scene.objects; var files: Dictionary = play.set_of.scene.get("files", {})
 	nodes = Nodes.build(stage, objects, files); lamps = Lights.build(stage, objects, nodes); var look: String = film.get("look", "toon")
 	for id: String in film.get("cast", {}):          # the drawn look draws a figure's lines itself, as thin as every other line
@@ -127,15 +129,14 @@ func _picture(f: int) -> Image:
 
 # ------------------------------------------------------------------ pictures
 func _draw(list: Array) -> String:
-	var to := ProjectSettings.globalize_path(out + "draw"); DirAccess.make_dir_recursive_absolute(to); var all := []
-	for f: int in list:
-		var img: Image = await _picture(f); if img.save_png("%s/f%04d.png" % [to, f]) != OK: return "cannot write into %s" % to
-		_number(img, f); all.append(img)
+	var to := ProjectSettings.globalize_path(out + "draw"); DirAccess.make_dir_recursive_absolute(to); var all := []; var files := Pictures.new()
+	for f: int in list: var img: Image = await _picture(f); files.save(img.duplicate(), "%s/f%04d.png" % [to, f]); _number(img, f); all.append(img)
+	var bad := files.done(); if bad != "": return bad
 	var cols := int(args.get("cols", clampi(ceili(sqrt(all.size())), 1, 5))); _tiles(all, cols, mini(all[0].get_width(), 1920 / cols)).save_png(ProjectSettings.globalize_path(out + "draw.png")); print("%d pictures in %s, together in %sdraw.png" % [all.size(), out + "draw", out]); return ""
 func _reel(a: int, b: int) -> String:
-	var to := ProjectSettings.globalize_path(out + "frames"); DirAccess.make_dir_recursive_absolute(to)
-	for f in range(a, b + 1): var img: Image = await _picture(f); if img.save_png("%s/f%05d.png" % [to, f]) != OK: return "cannot write into %s" % to
-	return ""
+	var to := ProjectSettings.globalize_path(out + "frames"); DirAccess.make_dir_recursive_absolute(to); var files := Pictures.new()
+	for f in range(a, b + 1): files.save(await _picture(f), "%s/f%05d.png" % [to, f])
+	return files.done()
 ## ref: [{"sheet": "stones_1.jpg", "grid": [3, 2], "frames": [10, 40, ..], "cell": [523, 294] (default: 16:9 cells), "at": [frame of ours, ..] when it is another one, "part": [x, y, w, h] the part of our picture theirs shows, 0..1}]; every pair is kept in pairs/
 func _sheets() -> String:
 	var refs: Array = play.film.get("ref", []); if refs.is_empty(): return "film.ref names no pictures of the original"

@@ -37,7 +37,7 @@ fn curls(d: &VarDictionary) -> Option<[[f64; 3]; 5]> { let mut out = [[0.0; 3]; 
 /// A skeleton as the compiled part keeps it (sk.cache.native_rig).
 #[derive(GodotClass)]
 #[class(no_init, base = RefCounted)]
-struct ClayRig { rig: Rig, names: Names }
+struct ClayNativeRig { rig: Rig, names: Names }
 
 fn build(index: &VarDictionary, subtree: &Array<PackedInt32Array>, rest_p: &Points, rest_r: &Turns, rest64: &VarArray, markers: bool, tables: &VarArray) -> Option<Rig> {
 	let n = rest_p.len(); if subtree.len() != n || rest_r.len() != n || rest64.len() != n || tables.len() != 3 { return None; }
@@ -72,7 +72,7 @@ fn bow(q: &Pose, rig: &Rig, k: usize, out: f64, hang: f64, bend: f64) -> V {
 	let turn = q.r[a].times(&rig.rest_r[a].transposed()).times(&rz(-sg * out)); let bow = turn.on(to(scale(sub(up, low), 0.5))); let seen = q.p[fa] - (q.p[a] + q.p[h]).mul(0.5); if (bow - seen).length() < 5e-6 { bow } else { seen }
 }
 
-impl ClayRig {
+impl ClayNativeRig {
 	/// The joints an arm's work reads and moves; None where the lists are not this rig's.
 	fn load(&self, p: &Points, r: &Turns, k: usize) -> Option<Pose> {
 		let n = self.rig.rest_p.len(); if p.len() != n || r.len() != n || k > 1 { return None; }
@@ -82,7 +82,7 @@ impl ClayRig {
 }
 
 #[godot_api]
-impl ClayRig {
+impl ClayNativeRig {
 	/// pose() up to the arms. given: how far the arms hang, the forearms' turn back, then out and bend of either arm's lever.
 	/// [P, R, [miss, fold] of either leg, the frame the elbows' poles are read in, the bend of either arm]
 	#[func]
@@ -182,5 +182,5 @@ impl ClayRig {
 impl ClayNative {
 	/// The compiled rig of a skeleton.gd, or null for one the compiled part does not foresee (that one is posed in GDScript). tables: limbs.gd's finger presets.
 	#[func]
-	fn rig(&self, index: VarDictionary, subtree: Array<PackedInt32Array>, rest_p: Points, rest_r: Turns, rest64: VarArray, markers: bool, tables: VarArray) -> Option<Gd<ClayRig>> { build(&index, &subtree, &rest_p, &rest_r, &rest64, markers, &tables).map(|rig| Gd::from_object(ClayRig { rig, names: names() })) }
+	fn rig(&self, index: VarDictionary, subtree: Array<PackedInt32Array>, rest_p: Points, rest_r: Turns, rest64: VarArray, markers: bool, tables: VarArray) -> Option<Gd<ClayNativeRig>> { build(&index, &subtree, &rest_p, &rest_r, &rest64, markers, &tables).map(|rig| Gd::from_object(ClayNativeRig { rig, names: names() })) }
 }

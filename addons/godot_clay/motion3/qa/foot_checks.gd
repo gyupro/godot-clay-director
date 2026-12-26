@@ -28,7 +28,7 @@ static func _foot_skin(sk: Sk, side: String) -> Array:
 	sk.cache[key] = out
 	return out
 
-## Both feet's in the compiled part (native/clay_rs/src/touch.rs ClaySkin), or null.
+## Both feet's in the compiled part (native/clay_rs/src/touch.rs ClayNativeSkin), or null.
 static func _core(sk: Sk) -> Object:
 	if Native.core() == null: return null
 	if not sk.cache.has("foot_core"):

@@ -39,6 +39,7 @@ const M := preload("res://addons/godot_clay/cam_math.gd")
 const ClayRig := preload("res://addons/godot_clay/cam_rig.gd")
 const ClayStage := preload("res://addons/godot_clay/clay_stage.gd")
 const IO := preload("res://addons/godot_clay/cam_io.gd")
+const Pictures := preload("res://addons/godot_clay/cli/pictures.gd")
 
 var args := {}
 var report := {}
@@ -280,6 +281,9 @@ func _job() -> int:
 	vp.use_debanding = rv.use_debanding
 	add_child(vp)
 	_vp = vp
+	var files := Pictures.new()
+	if args.has("out"):
+		Pictures.hurry()
 	if args.has("look") and not headless:
 		scene.set_meta("clay_look_external", true)      # a scene that dresses itself can leave it to the CLI
 	vp.add_child(scene)
@@ -341,11 +345,15 @@ func _job() -> int:
 				await RenderingServer.frame_post_draw
 			var img := vp.get_texture().get_image()
 			var path := "%s/%s_f%04d.png" % [out_dir, prefix, f]
-			if img == null or img.save_png(path) != OK:
+			if img == null:
 				report.errors.append("could not write %s" % path)
 			else:
+				files.save(img, path)
 				e["png"] = path
 		report.frames.append(e)
+	var unwritten := files.done()
+	if unwritten != "":
+		report.errors.append(unwritten)
 	for i in rig.blocks.size():
 		var b: Variant = rig.blocks[i]
 		var p: Dictionary = rig.prepared(i)

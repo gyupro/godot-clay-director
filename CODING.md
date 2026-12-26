@@ -31,6 +31,8 @@ Rules have numbers so that a review can name them. A rule that stands in the way
 
 **1.9** Some of the core is still only in GDScript: hand targets, moving things that are held, the search for repairs, part of the checks. Who works on one of these moves it.
 
+**1.10** Every class Rust gives to Godot is called `ClayNative…`. A script constant with the name of such a class does not open in the editor; `tests/test_opens.gd` looks for that.
+
 ## 2. Same frame, same picture
 
 **2.1** Everything is a function of the frame number. Nothing remembers the frame before. A still of frame 120 is frame 120 of the film.
@@ -97,7 +99,7 @@ Rules have numbers so that a review can name them. A rule that stands in the way
 
 | You changed | Run |
 |---|---|
-| Rust or its twin | `bash native/build.sh`, `bash tests/motion3/run.sh native` |
+| Rust or its twin | `bash native/build.sh`, `bash tests/motion3/run.sh native`, `tests/test_opens.gd` |
 | Movement | `bash tests/motion3/run.sh <set>`, the sets are in `AGENTS.md` |
 | Sets, things, lights | `bash tests/stage/run.sh <set>` |
 | The kit of the examples | `check` and one `draw` of each film in `demo/cozy` |

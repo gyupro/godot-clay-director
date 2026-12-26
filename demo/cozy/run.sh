@@ -41,9 +41,10 @@ case "$mode" in
   draw|sheet) draw "mode=$mode" "$@" ;;
   film)
     part=120; from=0; to=; rest=(); for a in "$@"; do case "$a" in part=*) part="${a#*=}" ;; from=*) from="${a#*=}" ;; to=*) to="${a#*=}" ;; *) rest+=("$a") ;; esac; done
-    godot "$GODOT" --headless --path . -s res://demo/cozy/kit/film.gd -- "film=$film" mode=check || exit 1
-    n="$(sed -n "s/^$film: \([0-9]*\) frames.*/\1/p" "$log" | head -1)"; fps="$(sed -n "s/^$film: [0-9]* frames, \([0-9]*\) fps.*/\1/p" "$log" | head -1)"; [ -n "$n" ] || exit 1; [ -n "$to" ] || to=$((n - 1)); t0=$(date +%s); dir="out/cc/$film/frames"; rm -f "$dir"/f*.png
-    for ((a = from; a <= to; a += part)); do b=$((a + part - 1)); [ $b -gt $to ] && b=$to; draw mode=film "from=$a" "to=$b" "${rest[@]}" || exit 1; done
+    t0=$(date +%s); dir="out/cc/$film/frames"; rm -f "$dir"/f*.png; b=$((from + part - 1)); [ -n "$to" ] && [ $b -gt "$to" ] && b=$to
+    draw mode=film "from=$from" "to=$b" tell=1 "${rest[@]}" || exit 1          # the first part tells how long the film is
+    n="$(sed -n "s/^$film: \([0-9]*\) frames.*/\1/p" "$log" | head -1)"; fps="$(sed -n "s/^$film: [0-9]* frames, \([0-9]*\) fps.*/\1/p" "$log" | head -1)"; [ -n "$n" ] || exit 1; [ -n "$to" ] && [ "$to" -lt "$n" ] || to=$((n - 1))
+    for ((a = from + part; a <= to; a += part)); do b=$((a + part - 1)); [ $b -gt $to ] && b=$to; draw mode=film "from=$a" "to=$b" "${rest[@]}" || exit 1; done
     ffmpeg -y -loglevel error -framerate "${fps:-24}" -start_number "$from" -i "$dir/f%05d.png" -c:v libx264 -crf 16 -preset slow -pix_fmt yuv420p -movflags +faststart "out/cc/$film/$film.mp4" || exit 1
     rm -f "$dir"/f*.png; echo "out/cc/$film/$film.mp4: $((to - from + 1)) frames, $(($(date +%s) - t0)) s" ;;
   *) echo "no mode called $mode (check, draw, sheet, film)"; exit 2 ;;
