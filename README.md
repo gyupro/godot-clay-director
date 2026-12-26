@@ -19,6 +19,7 @@ Left: CozyClay's own pictures, loaded from its repository and package. Right: ou
 | **Truck at night**<br><img src="https://cdn.jsdelivr.net/npm/cozyclay@3.2.2/dist/media/truck-greybox-poster.jpg" width="355" alt="CozyClay: truck at night"> | [demo/cozy/truck](demo/cozy/truck/film.gd)<br><img src="docs/img/cozy/truck.gif" width="355" alt="Clay Director: truck at night"> |
 | **Pillar jump**<br><img src="https://cdn.jsdelivr.net/npm/cozyclay@3.2.2/dist/media/cozyclay-seedance-vs-greybox-poster.jpg" width="355" alt="CozyClay: pillar jump"> | [demo/cozy/pillar_jump](demo/cozy/pillar_jump/film.gd)<br><img src="docs/img/cozy/pillars.gif" width="355" alt="Clay Director: pillar jump"> |
 | **Stepping stones**<br><img src="https://raw.githubusercontent.com/HaD0Yun/CozyClay/v3.3.10/docs/images/readme/scene-stones.gif" width="355" alt="CozyClay: stepping stones"> | [demo/cozy/stepping_stones](demo/cozy/stepping_stones/film.gd)<br><img src="docs/img/cozy/stones.gif" width="355" alt="Clay Director: stepping stones"> |
+| **Town square**<br><img src="https://cdn.jsdelivr.net/npm/cozyclay@3.2.2/dist/media/step-shoot-poster.jpg" width="355" alt="CozyClay: town square"> | [demo/cozy/town_shoot](demo/cozy/town_shoot/film.gd), [town_stage](demo/cozy/town_stage/film.gd), [town_move](demo/cozy/town_move/film.gd)<br><img src="docs/img/cozy/town.gif" width="355" alt="Clay Director: town square"> |
 
 The photo-like halves in CozyClay's pictures come from a video AI (Seedance) that was given the clay film. We have not made that part.
 
@@ -66,7 +67,7 @@ bash demo/cozy/run.sh park draw                 # pictures: out/cc/park/draw.png
 bash demo/cozy/run.sh park film                 # out/cc/park/park.mp4
 ```
 
-The other films: `stepping_stones`, `truck`, `pillar_jump`.
+The other films: `stepping_stones`, `truck`, `pillar_jump`, `town_stage`, `town_move`, `town_shoot`.
 
 **The Rust part.** The slowest movement calculations are also written in Rust: the same result to the last bit, only faster.
 

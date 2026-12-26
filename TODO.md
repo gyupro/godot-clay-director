@@ -29,7 +29,8 @@
 
 - [ ] Truck: the cab a little darker, the driver's build and the thin cigarette smoke closer to the original
 - [ ] Stepping stones: rocks, moss and bushes closer to the original; hands that sink into the carried child
-- [ ] CozyClay's other films: town square, night chase, wheelbarrow, subway, maze court
+- [ ] Town square: the blue car at the right edge, the lines round the figures as strong as the original's
+- [ ] CozyClay's other films: night chase, wheelbarrow, subway, maze court
 
 **Use**
 
