@@ -28,7 +28,7 @@ cd "$(dirname "$0")/.."
 ROOT="$(pwd -W 2>/dev/null || pwd)"
 # shellcheck disable=SC1091
 [ -f .clay.env ] && . ./.clay.env
-export GODOT="${GODOT:-godot}" CLAY_DRIVER="${CLAY_DRIVER:-}" CLAY_WRAP="${CLAY_WRAP:-}"
+export CLAY_PICTURES=png GODOT="${GODOT:-godot}" CLAY_DRIVER="${CLAY_DRIVER:-}" CLAY_WRAP="${CLAY_WRAP:-}"
 CLAY="bash addons/godot_clay/bin/clay.sh"
 T="$ROOT/out/test"
 # the references of tests/motion3 and tests/export stay: each carries the checksum of what it was made from
@@ -43,6 +43,7 @@ bash tests/parity.sh | tail -25; res "${PIPESTATUS[0]}" "parity"
 step "2 engine, scene bridge, files"
 timeout 120 "$GODOT" --headless --path . -s res://tests/test_rig.gd -- tmp="$T/files" 2>&1 | grep -a "^\[rig\]\|SCRIPT ERROR\|Parse Error"; res "${PIPESTATUS[0]}" "test_rig"
 timeout 120 "$GODOT" --headless --path . -s res://tests/test_opens.gd 2>&1 | grep -a "^\[opens\]\|Parse Error"; res "${PIPESTATUS[0]}" "test_opens"
+timeout 120 "$GODOT" --headless --path . -s res://tests/test_stay.gd 2>&1 | grep -a "^stay:\|^FAIL\|Parse Error"; res "${PIPESTATUS[0]}" "test_stay"
 
 step "2b look: values against CozyClay"
 export COZYCLAY="${COZYCLAY:-$(npm root -g 2>/dev/null)/cozyclay}"

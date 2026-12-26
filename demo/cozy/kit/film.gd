@@ -1,4 +1,4 @@
-extends SceneTree
+extends Node
 ## Draws the films of demo/cozy. bash demo/cozy/run.sh <film> check|draw|sheet|film [key=value ..]; what a film may say is in README.md.
 ## License: AGPL-3.0-or-later (godot_clay).
 ##   check   no window: the set, the motions (compiled when they changed; again=1, only=<who>), what the checks say, the cameras; motions are kept in out/cc/<film>/takes
@@ -33,10 +33,10 @@ var lamps := {}
 var smoke: Node3D
 var actors := {}                    # {id: {figure, player}}
 
-func _initialize() -> void:
-	for s: String in OS.get_cmdline_user_args(): var i := s.find("="); if i > 0: args[s.left(i)] = s.substr(i + 1)
+func run(given: PackedStringArray) -> int:
+	for s: String in given: var i := s.find("="); if i > 0: args[s.left(i)] = s.substr(i + 1)
 	var bad: String = await _run(); if bad != "": printerr("film: ", bad)
-	print("done" if bad == "" else "FAILED"); quit(0 if bad == "" else 2)
+	print("done" if bad == "" else "FAILED"); return 0 if bad == "" else 2
 
 func _run() -> String:
 	if args.get("mode") == "words": var d: Variant = load("res://addons/godot_clay/motion3/describe.gd").describe(args.get("topic", "essentials"), args.name if args.get("name", "") != "" else null); print(d if d is String else JSON.stringify(d, "  ")); return ""
@@ -59,7 +59,7 @@ func _run() -> String:
 func _turn() -> void:
 	if not args.has("turn"): return
 	FileAccess.open(args.turn + ".ask", FileAccess.WRITE).close()
-	while not FileAccess.file_exists(args.turn + ".go"): await create_timer(0.2).timeout
+	while not FileAccess.file_exists(args.turn + ".go"): await get_tree().create_timer(0.05).timeout
 func _over() -> void: if args.has("turn"): FileAccess.open(args.turn + ".over", FileAccess.WRITE).close()
 func _size(other: String) -> Vector2i: var s: PackedStringArray = str(args.get("size", other)).split("x"); return Vector2i(int(s[0]), int(s[1]))
 func _frames(text: String) -> Array:
@@ -81,7 +81,7 @@ func _check(t0: int) -> String:
 
 # ------------------------------------------------------------------ the stage
 func _put_up(size: Vector2i) -> void:
-	port = SubViewport.new(); port.size = size; port.msaa_3d = Viewport.MSAA_4X; port.positional_shadow_atlas_size = 4096; port.render_target_update_mode = SubViewport.UPDATE_ALWAYS; port.own_world_3d = true; get_root().add_child(port); Pictures.hurry(); await process_frame
+	port = SubViewport.new(); port.size = size; port.msaa_3d = Viewport.MSAA_4X; port.positional_shadow_atlas_size = 4096; port.render_target_update_mode = SubViewport.UPDATE_ALWAYS; port.own_world_3d = true; get_tree().root.add_child(port); Pictures.hurry(); await get_tree().process_frame
 	stage = Node3D.new(); port.add_child(stage); cam = Camera3D.new(); port.add_child(cam); cam.make_current(); cam.near = 0.05; cam.far = float(play.film.get("far", 200.0)); var film := play.film; var objects: Array = play.set_of.scene.objects; var files: Dictionary = play.set_of.scene.get("files", {})
 	nodes = Nodes.build(stage, objects, files); lamps = Lights.build(stage, objects, nodes); var look: String = film.get("look", "toon")
 	for id: String in film.get("cast", {}):          # the drawn look draws a figure's lines itself, as thin as every other line
@@ -125,21 +125,26 @@ func _aside(shift: Vector2, fov: float) -> void:
 var _warm := false
 func _picture(f: int) -> Image:
 	_set_frame(f)
-	for i in (2 if _warm else 10): await process_frame
+	for i in (2 if _warm else 10): await get_tree().process_frame
 	await RenderingServer.frame_post_draw; _warm = true; return port.get_texture().get_image()
 
 # ------------------------------------------------------------------ pictures
+## The file of a picture in the film's folder. One of the same name in the other format is from an earlier time: it goes, so that nobody looks at the old one.
+func _named(name: String) -> String:
+	var p := ProjectSettings.globalize_path(out + name); for e in ["png", "webp"]: if e != Pictures.ending() and FileAccess.file_exists(p + "." + e): DirAccess.remove_absolute(p + "." + e)
+	return p + "." + Pictures.ending()
+func _write(img: Image, name: String) -> void: var p := _named(name); if Pictures.write(img, p) != OK: printerr("cannot write ", p)
 func _draw(list: Array) -> String:
 	var to := ProjectSettings.globalize_path(out + "draw"); DirAccess.make_dir_recursive_absolute(to); var all := []; var files := Pictures.new()
-	for f: int in list: var img: Image = await _picture(f); files.save(img.duplicate(), "%s/f%04d.png" % [to, f]); _number(img, f); all.append(img)
+	for f: int in list: var img: Image = await _picture(f); files.save(img.duplicate(), _named("draw/f%04d" % f)); _number(img, f); all.append(img)
 	var bad := await files.done(); if bad != "": return bad
-	var cols := int(args.get("cols", clampi(ceili(sqrt(all.size())), 1, 5))); _tiles(all, cols, mini(all[0].get_width(), 1920 / cols)).save_png(ProjectSettings.globalize_path(out + "draw.png")); print("%d pictures in %s, together in %sdraw.png" % [all.size(), out + "draw", out]); return ""
+	var cols := int(args.get("cols", clampi(ceili(sqrt(all.size())), 1, 5))); _write(_tiles(all, cols, mini(all[0].get_width(), 1920 / cols)), "draw"); print("%d pictures in %s, together in %sdraw.%s" % [all.size(), out + "draw", out, Pictures.ending()]); return ""
 func _reel(a: int, b: int) -> String:
 	var film := Reel.new(); var bad := film.open(ProjectSettings.globalize_path(out + "part_%05d.mp4" % a), port.size, play.fps); if bad != "": return bad
 	await _picture(a)          # the first one waits until everything is on the card
 	for f in range(a, b + 1):
 		_set_frame(f)
-		for i in int(args.get("settle", 0)): await process_frame
+		for i in int(args.get("settle", 0)): await get_tree().process_frame
 		await film.add(port)
 	return await film.done()
 ## ref: [{"sheet": "stones_1.jpg", "grid": [3, 2], "frames": [10, 40, ..], "cell": [523, 294] (default: 16:9 cells), "at": [frame of ours, ..] when it is another one, "part": [x, y, w, h] the part of our picture theirs shows, 0..1}]; every pair is kept in pairs/
@@ -153,15 +158,15 @@ func _sheets() -> String:
 		for i in r.frames.size():
 			var f := int(r.at[i] if r.has("at") else r.frames[i]); if f >= play.frames: continue
 			var img: Image = await _picture(f); img.convert(Image.FORMAT_RGB8)
-			var pair := out + "pairs/%s_%04d_" % [str(r.sheet).get_basename(), int(r.frames[i])]
+			var pair := "pairs/%s_%04d_" % [str(r.sheet).get_basename(), int(r.frames[i])]
 			if r.has("part"): img = img.get_region(Rect2i(Vector2i(int(r.part[0] * img.get_width()), int(r.part[1] * img.get_height())), Vector2i(int(r.part[2] * img.get_width()), int(r.part[3] * img.get_height()))))
-			img.save_png(ProjectSettings.globalize_path(pair + "ours.png"));
+			_write(img, pair + "ours")
 			img.resize(size.x, size.x * img.get_height() / img.get_width(), Image.INTERPOLATE_LANCZOS); _number(img, f); mine.append(img)
-			var c := Vector2i(int(step.x * (i % int(grid[0]))), int(step.y * (i / int(grid[0])))); var part := theirs.get_region(Rect2i(c, cell)); part.save_png(ProjectSettings.globalize_path(pair + "ref.png")); part.resize(size.x, size.y, Image.INTERPOLATE_LANCZOS); both.append(part); row.append(img)
+			var c := Vector2i(int(step.x * (i % int(grid[0]))), int(step.y * (i / int(grid[0])))); var part := theirs.get_region(Rect2i(c, cell)); _write(part, pair + "ref"); part.resize(size.x, size.y, Image.INTERPOLATE_LANCZOS); both.append(part); row.append(img)
 			if row.size() == int(grid[0]) or i == r.frames.size() - 1:
 				while row.size() < int(grid[0]): var none := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGB8); both.append(none); row.append(none)
 				both.append_array(row); row = []
-		var n: String = str(r.sheet).get_basename(); _tiles(mine, int(grid[0]), size.x).save_png(ProjectSettings.globalize_path(out + "sheet_%s.png" % n)); _tiles(both, int(grid[0]), size.x).save_png(ProjectSettings.globalize_path(out + "both_%s.png" % n)); print("%sboth_%s.png: the original's rows above ours" % [out, n])
+		var n: String = str(r.sheet).get_basename(); _write(_tiles(mine, int(grid[0]), size.x), "sheet_" + n); _write(_tiles(both, int(grid[0]), size.x), "both_" + n); print("%sboth_%s.%s: the original's rows above ours" % [out, n, Pictures.ending()])
 	return ""
 static func _tiles(all: Array, cols: int, w: int) -> Image:
 	var h := 0

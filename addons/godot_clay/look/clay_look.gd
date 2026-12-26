@@ -127,28 +127,34 @@ static func room_texture() -> Texture2D:
 
 ## Registers the global shader uniforms the look shaders read (once). Until apply_stage sets them they are neutral:
 ## no hemisphere or ambient light, no fog, no room.
-static func ensure_globals() -> void:
-	if _globals_ready:
+## again: all of them as they began (cli/stay.gd, between two jobs)
+static func ensure_globals(again := false) -> void:
+	if _globals_ready and not again:
 		return
-	_globals_ready = true
+	var put := func(name: String, type: RenderingServer.GlobalShaderParameterType, value: Variant) -> void:
+		if again and _globals_ready:
+			RenderingServer.global_shader_parameter_set(name, value)
+		else:
+			RenderingServer.global_shader_parameter_add(name, type, value)
 	# (asking the server which globals exist is an editor only call, so a project that declares these names itself
 	# in its settings should not: they are registered here)
 	for name: String in ["clay_ambient", "clay_hemi_sky", "clay_hemi_ground", "clay_fog_color"]:
-		RenderingServer.global_shader_parameter_add(name, RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.ZERO)
-	RenderingServer.global_shader_parameter_add("clay_fog_range", RenderingServer.GLOBAL_VAR_TYPE_VEC2, Vector2.ZERO)
-	RenderingServer.global_shader_parameter_add("clay_late_range", RenderingServer.GLOBAL_VAR_TYPE_VEC2, Vector2.ZERO)
+		put.call(name, RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.ZERO)
+	put.call("clay_fog_range", RenderingServer.GLOBAL_VAR_TYPE_VEC2, Vector2.ZERO)
+	put.call("clay_late_range", RenderingServer.GLOBAL_VAR_TYPE_VEC2, Vector2.ZERO)
 	# a stage of CozyClay 3.3.10 (stage/build/stage_set.gd, finish.gd): its tone curve, its lamps and the light around it under the "toon" finish
-	RenderingServer.global_shader_parameter_add("clay_exposure", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0)
-	RenderingServer.global_shader_parameter_add("clay_curve", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
-	RenderingServer.global_shader_parameter_add("clay_haze_ink", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.ZERO)
-	RenderingServer.global_shader_parameter_add("clay_up_light", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.ZERO)
-	RenderingServer.global_shader_parameter_add("clay_down_light", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.ZERO)
+	put.call("clay_exposure", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0)
+	put.call("clay_curve", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
+	put.call("clay_haze_ink", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.ZERO)
+	put.call("clay_up_light", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.ZERO)
+	put.call("clay_down_light", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3.ZERO)
 	for name: String in ["clay_side_light", "clay_lamps"]:
-		RenderingServer.global_shader_parameter_add(name, RenderingServer.GLOBAL_VAR_TYPE_SAMPLER2D, ImageTexture.create_from_image(Image.create_empty(16, 1, false, Image.FORMAT_RGBAF)))
-	RenderingServer.global_shader_parameter_add("clay_room_on", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
-	RenderingServer.global_shader_parameter_add("clay_room", RenderingServer.GLOBAL_VAR_TYPE_SAMPLER2D, room_texture())
+		put.call(name, RenderingServer.GLOBAL_VAR_TYPE_SAMPLER2D, ImageTexture.create_from_image(Image.create_empty(16, 1, false, Image.FORMAT_RGBAF)))
+	put.call("clay_room_on", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
+	put.call("clay_room", RenderingServer.GLOBAL_VAR_TYPE_SAMPLER2D, room_texture())
 	_dfg = ImageTexture.create_from_image(Image.create_from_data(16, 16, false, Image.FORMAT_RGH, Marshalls.base64_to_raw(DFG_LUT)))
-	RenderingServer.global_shader_parameter_add("clay_dfg", RenderingServer.GLOBAL_VAR_TYPE_SAMPLER2D, _dfg)
+	put.call("clay_dfg", RenderingServer.GLOBAL_VAR_TYPE_SAMPLER2D, _dfg)
+	_globals_ready = true
 
 
 static func _set_global(name: String, value: Variant) -> void:

@@ -32,16 +32,23 @@ The photo-like halves in CozyClay's pictures come from a video AI (Seedance) tha
 
 ![materials and figures](docs/img/look.jpg)
 
-Times on a GeForce RTX 3050 6 GB, Windows 10, Godot 4.7.2, program start included:
+Times on a GeForce RTX 3050 6 GB, Windows 10, Godot 4.7.2, for a whole command:
 
-| Job | Time |
-|---|---|
-| Camera framing as numbers, no picture | about 3.5 s |
-| An 11 s movement (walk up, take a torch, walk out), worked out and checked | about 10 s |
-| All movements of the truck example (30 s, two people), without loading | about 26 s, with the Rust part 7 to 8 s |
-| 3 pictures at 960x540 | about 5 s |
-| 240 pictures at 1920x1080, a scene with 20 things | about 11 s |
-| The park example, very first run: 9 pictures at 640x360 | about 34 s |
+| Job | First command | Next ones |
+|---|---|---|
+| Camera framing as numbers, no picture | about 2 s | 0.6 s |
+| An 11 s movement (sit down, stand up), worked out and checked | about 9 s | 1 s |
+| All movements of the truck example (30 s, two people), with the Rust part | about 22 s | 8 s |
+| The truck example checked again, its movements kept | about 16 s | 2 s |
+| 3 pictures at 960x540 | about 3 s | 0.7 s |
+| 240 pictures at 1920x1080, a scene with 20 things | about 9 s | 3.7 s |
+
+**Godot stays open.** Reading all the scripts is most of the first command, so Godot stays open in the background and the next command begins at once. You use the same commands as always. Changing a film does not restart it; changing the engine does, by itself. It ends after 10 minutes without work and takes about 0.2 GB of memory for numbers, 0.6 to 0.9 GB for pictures.
+
+- `CLAY_STAY=0` in `.clay.env`: a new Godot for every command. Another number: how many seconds it waits for work.
+- `bash addons/godot_clay/bin/stay.sh end` closes it now.
+
+**PNG or WebP.** Pictures are PNG. `CLAY_PICTURES=webp` in `.clay.env` makes them WebP. Both keep every pixel. PNG is saved faster: 240 pictures at 1920x1080 take 3.4 s and 112 MB, as WebP 4.9 s and 74 MB.
 
 There is no side-by-side timing against Blender yet. For final, photo-like quality Blender is the better tool.
 
@@ -83,7 +90,7 @@ Open this folder in Claude Code or a similar agent and say, for example:
 - Figures only, no people with faces.
 - Only checked on Windows with Direct3D 12. Linux, macOS and Vulkan are untested.
 - Command line and text files only: no editor and no MCP server. CozyClay has both, and runs in a browser.
-- Loading the scripts takes 7 to 12 seconds at every start.
+- The first command takes 3 to 13 seconds longer than the next ones: Godot reads the scripts.
 - `docs/reference.md`, the full manual, is in Korean.
 
 The whole list is in [TODO.md](TODO.md).

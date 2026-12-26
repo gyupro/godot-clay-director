@@ -16,7 +16,7 @@
 - [ ] Turning on the spot: chest and hips turn as one piece
 - [ ] Hands that go with talk are about half as fast as real ones; the trunk never rests
 - [ ] Fast swings (a sword, a bat) look stiff
-- [ ] Loading the scripts takes 7 to 12 seconds at every start
+- [ ] The first command takes 3 to 13 seconds longer than the next ones: Godot reads the scripts
 - [ ] Work out only what changed in a movement; refuse wrong input early
 - [ ] Build the Rust part on Linux and macOS
 
@@ -54,7 +54,7 @@
 - [ ] 제자리에서 돌 때 가슴과 골반이 한 덩어리로 돎
 - [ ] 말할 때 손이 실제의 절반쯤으로 느리고, 몸통은 쉬지 않고 흔들림
 - [ ] 칼이나 방망이처럼 빠르게 휘두르는 동작이 뻣뻣함
-- [ ] 켤 때마다 스크립트를 읽는 데 7~12초 걸림
+- [ ] 첫 명령은 Godot이 스크립트를 읽느라 그다음 명령보다 3~13초 더 걸림
 - [ ] 동작에서 바뀐 곳만 다시 계산하기, 틀린 입력은 일찍 거절하기
 - [ ] Rust 부분을 Linux와 macOS에서 만들어 보기
 

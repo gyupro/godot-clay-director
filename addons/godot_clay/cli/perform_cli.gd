@@ -1,11 +1,11 @@
-extends SceneTree
+extends Node
 ## addons/godot_clay/cli/perform_cli.gd: `clay.sh perform`: a capture of filmed people becomes takes (motion3/footage.gd), one file a person.
 ## License: AGPL-3.0-or-later (godot_clay). Arguments: perform_capture=FILE perform_out=DIR perform_json=FILE [perform_people=FILE] [perform_who=a,b] [perform_shots=1,2] [perform_eyes=0]. Exit code 0 made, 2 refused.
 const Footage := preload("res://addons/godot_clay/motion3/footage.gd")
 
-func _init() -> void:
+func run(given: PackedStringArray) -> int:
 	var a := {}
-	for s: String in OS.get_cmdline_user_args():
+	for s: String in given:
 		var i := s.find("=")
 		if i > 0: a[s.left(i)] = s.substr(i + 1)
 	var report := {"takes": {}, "notes": [], "warnings": []}; var cap: Variant = _json(str(a.get("perform_capture", ""))); var bad := Footage.check(cap); var people: Variant = {}
@@ -22,6 +22,6 @@ func _init() -> void:
 	if bad != "": report.error = bad; printerr(bad)
 	var f := FileAccess.open(str(a.get("perform_json", "user://perform.json")), FileAccess.WRITE)
 	if f != null: f.store_string(JSON.stringify(report, "  ", false) + "\n"); f.close()
-	quit(2 if bad != "" else 0)
+	return 2 if bad != "" else 0
 
 func _json(path: String) -> Variant: return JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null

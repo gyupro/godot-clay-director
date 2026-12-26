@@ -40,37 +40,43 @@ const ClayRig := preload("res://addons/godot_clay/cam_rig.gd")
 const ClayStage := preload("res://addons/godot_clay/clay_stage.gd")
 const IO := preload("res://addons/godot_clay/cam_io.gd")
 const Pictures := preload("res://addons/godot_clay/cli/pictures.gd")
+const Live := preload("res://addons/godot_clay/cli/live.gd")
+const ALONE := 75                        ## the scene needs a Godot of its own (cli/stay.gd)
 
 var args := {}
 var report := {}
-var extra_args := PackedStringArray()    ## batch: this job's extra args; a single launch hands the scene the real command line
+var extra_args := PackedStringArray()    ## what the scene gets as its arguments: all of them, in a batch this job's extra ones
 var batch_mode := false
 var _vp: SubViewport
 
 
+## started as a scene of its own (clay_cli.tscn); clay.sh gives it to cli/stay.gd as a job
 func _ready() -> void:
-	for a in OS.get_cmdline_user_args():
+	if get_tree().current_scene == self:
+		get_tree().quit(await run(OS.get_cmdline_user_args()))
+
+
+func run(given: PackedStringArray) -> int:
+	extra_args = given
+	for a in given:
 		var kv := a.split("=", true, 1)
 		if kv[0].begins_with("clay_"):
 			args[kv[0].substr(5)] = kv[1] if kv.size() > 1 else "1"
 	if args.has("batch"):
 		batch_mode = true
-		_batch()
-	else:
-		var code := await _job()
-		_finish(code)
+		return await _batch()
+	return _finish(await _job())
 
 
 ## many jobs, one Godot launch (see clay_batch in the header)
-func _batch() -> void:
+func _batch() -> int:
 	var base := args.duplicate()
 	var jobs: Variant = _read_json(_abs(str(args["batch"])))
 	if jobs is Dictionary and (jobs as Dictionary).has("jobs"):
 		jobs = jobs["jobs"]
 	if not (jobs is Array) or (jobs as Array).is_empty():
 		report = {"batch": true, "jobs": [], "errors": []}
-		_finish(2, "cannot read a list of jobs from %s" % str(args["batch"]))
-		return
+		return _finish(2, "cannot read a list of jobs from %s" % str(args["batch"]))
 	var all := []
 	var worst := 0
 	var failed := 0
@@ -103,7 +109,7 @@ func _batch() -> void:
 		all.append(r)
 	args = base
 	report = {"batch": true, "count": all.size(), "failed": failed, "jobs": all, "errors": []}
-	_finish(worst)
+	return _finish(worst)
 
 
 func _read_json(path: String) -> Variant:
@@ -133,7 +139,7 @@ func _free_job() -> void:
 	_vp = null
 
 
-func _finish(code: int, msg: String = "") -> void:
+func _finish(code: int, msg: String = "") -> int:
 	if msg != "":
 		report["error"] = msg
 		printerr("[clay] ", msg)
@@ -144,7 +150,7 @@ func _finish(code: int, msg: String = "") -> void:
 			fo.store_string(report_text(report))
 			fo.close()
 	print("CLAY_JSON ", IO.to_json(report))
-	get_tree().quit(code)
+	return code
 
 
 ## the report as JSON text: one block / one frame per line, numbers with at most four decimals
@@ -268,7 +274,9 @@ func _job() -> int:
 		return _fail(2, "clay_scene=<res://...tscn> and clay_camera=<file.json> are required")
 	if args.has("out") and headless:
 		return _fail(2, "stills need a rendering driver: run without --headless (bin/clay.sh stills ...)")
-	var scene: Variant = ClayStage.open_scene(str(args["scene"]), extra_args if batch_mode else OS.get_cmdline_user_args())
+	if not Live.scene(str(args["scene"])):
+		return ALONE
+	var scene: Variant = ClayStage.open_scene(str(args["scene"]), extra_args)
 	if scene == null:
 		return _fail(2, "cannot load the scene %s" % str(args["scene"]))
 	var vp := SubViewport.new()
@@ -344,7 +352,7 @@ func _job() -> int:
 			for k in maxi(int(args.get("settle", "3")), 1):
 				await RenderingServer.frame_post_draw
 			var img := vp.get_texture().get_image()
-			var path := "%s/%s_f%04d.png" % [out_dir, prefix, f]
+			var path := "%s/%s_f%04d.%s" % [out_dir, prefix, f, Pictures.ending()]
 			if img == null:
 				report.errors.append("could not write %s" % path)
 			else:

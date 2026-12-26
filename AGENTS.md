@@ -23,6 +23,9 @@ Look up exact keys there: camera blocks "카메라 블록 레퍼런스", cues "�
   Copy `clay.env.example`. Checked with the Godot 4.7.2 console exe and `d3d12` on Windows.
 - `CLAY_WRAP="bash <this folder>/tools/gpu_queue.sh"` makes all that draws wait in line, one program at a time, also when several agents work at once.
   `bash tools/gpu_queue.sh --list` shows who draws and who waits.
+- **Godot stays open between commands** (`addons/godot_clay/bin/stay.sh`): the first one reads the scripts, the next ones begin at once. Nothing to do for it: changed films and data are read anew,
+  a changed engine file starts a new one. `CLAY_STAY=0` turns it off, `bash addons/godot_clay/bin/stay.sh end` closes it. What a script keeps in a `static var` has to begin anew for the next job: `tests/test_stay.gd` checks that.
+- `CLAY_PICTURES=webp` writes the pictures as lossless WebP (up to a third smaller, slower to save); default `png`. Reports and messages say the real file names.
 - `bash tools/fetch_anims.sh` downloads the CC0 clip libraries into `assets_src/anim/`.
   Without them `do` and `gait` are skipped with a warning; walk, sit, reach and look still work.
 - The mannequin `.fbx` is read from the CozyClay install (`$COZYCLAY/dist/models`).

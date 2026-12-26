@@ -45,21 +45,28 @@
 #   CLAY_WRAP     a command put in front of every Godot launch that draws: "bash <folder>/tools/gpu_queue.sh" makes them wait in line, one at a time
 #   CLAY_LIMIT    seconds before a launch is killed (default 300; the tool: 8 hours)
 #   CLAY_SHOW=1   stills: leave the window on screen (default: off screen)
+#   CLAY_PICTURES png (default) | webp: pictures whose names are made here. Both keep every pixel; PNG is written fastest, WebP is up to a third smaller
+#   CLAY_STAY     seconds Godot stays open for the next command (default 600; 0: a new one for every command); see stay.sh
 #   COZYCLAY      a CozyClay install: the look's mannequin files (dist/models)      CLAY_ANIM_DIR   the motion clips (default: <project>/assets_src/anim)
 set -uo pipefail
-HERE="$(cd "$(dirname "$0")" && pwd)"
-abspath() { # a path Godot understands (Windows form under Git Bash); res:// and user:// are kept
-  case "$1" in res://*|user://*) printf '%s' "$1"; return ;; esac
-  local d; d="$(dirname "$1")"
-  mkdir -p "$d" 2>/dev/null     # for what is written; what is read is looked for before
-  printf '%s/%s' "$(cd "$d" && (pwd -W 2>/dev/null || pwd) || printf '%s' "$d")" "$(basename "$1")"
+case "$0" in */*) HERE="${0%/*}" ;; *) HERE=. ;; esac
+. "$HERE/stay.sh"; stay_folder "$HERE"; HERE="$REPLY"     # Godot stays open between two commands
+# Every small program started from here costs Git Bash 30 to 60 ms, more than many a job: what follows does without.
+abspath() { # REPLY: the same for a file; res:// and user:// are kept
+  case "$1" in res://*|user://*) REPLY="$1"; return ;; esac
+  local p="$1" d; while [ "${p%/}" != "$p" ] && [ "$p" != / ]; do p="${p%/}"; done
+  case "$p" in */*) d="${p%/*}/" ;; *) d=. ;; esac
+  [ -d "$d" ] || mkdir -p "$d" 2>/dev/null     # for what is written; what is read is looked for before
+  stay_folder "$d"; REPLY="${REPLY%/}/${p##*/}"
 }
+show() { local all=(); mapfile all < "$1"; printf '%s' "${all[@]}"; }
+gone() { local f; for f in "$@"; do if [ -e "$f" ]; then rm -f "$@"; return; fi; done; }
 no_report() {
   if [ $rc = 124 ]; then echo "clay.sh $CMD: ended after its time limit (CLAY_LIMIT) without a report. A script error makes Godot wait: see its messages above" >&2
   else echo "clay.sh $CMD: Godot wrote no report (exit code $rc), see its messages above. GODOT=$G must be a Godot 4 program" >&2; fi
   [ $rc = 0 ] && rc=2
 }
-usage() { sed -n '2,48p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,50p' "$0" | sed 's/^# \{0,1\}//'; }
 CMD="${1:-}"; [ $# -gt 0 ] && shift
 RIG=""; SHEET=""; if [ "$CMD" = rig ]; then RIG="${1:-}"; [ $# -gt 0 ] && shift; fi
 PROJECT="$HERE/../../.."; SCENE=""; CAMERA=""; FRAMES=""; OUT=""; SIZE=""; PREFIX=""; JSON=""; ANIM=""; FIRST=""; LAST=""; DRIVER=""; LOOK=""; THEME=""; BATCH=""; SPEC=""; TAKE=""; FIGURE=""; VIEW=""; REPAIR=""; CAPTURE=""; WHO=""; SHOTS=""; PEOPLE=""; DO=""; SAVE=""; AT=""; FINISH=""; EXTRA=()
@@ -76,30 +83,34 @@ while [ $# -gt 0 ]; do
 done
 case "$CMD" in info|stills|tool|batch|motion|rig|stage|perform) ;; -h|--help|help|"") usage; exit 0 ;; *) echo "clay.sh: unknown command $CMD (info | stills | batch | tool | motion | rig | stage | perform)" >&2; exit 2 ;; esac
 [ -d "$PROJECT" ] || { echo "clay.sh: no such project folder: $PROJECT" >&2; exit 2; }
-PROJECT="$(cd "$PROJECT" && (pwd -W 2>/dev/null || pwd))"
+stay_folder "$PROJECT"; PROJECT="$REPLY"
 [ -f "$PROJECT/project.godot" ] || { echo "clay.sh: $PROJECT is not a Godot project (no project.godot)" >&2; exit 2; }
 # shellcheck disable=SC1091
 [ -f "$PROJECT/.clay.env" ] && . "$PROJECT/.clay.env"
 # what the scenes themselves read: where the mannequin files and the downloaded clips are
 [ -n "${COZYCLAY:-}" ] && export COZYCLAY
 [ -n "${CLAY_ANIM_DIR:-}" ] && export CLAY_ANIM_DIR
+[ -n "${CLAY_PICTURES:-}" ] && export CLAY_PICTURES
 G="${GODOT:-godot}"
 command -v "$G" > /dev/null 2>&1 || { echo "clay.sh: there is no Godot at '$G'. Write the path of your Godot 4 program into $PROJECT/.clay.env, in the line of GODOT (clay.env.example shows it)" >&2; exit 2; }
 DRIVER="${DRIVER:-${CLAY_DRIVER:-}}"
+PICTURES="pictures${DRIVER:+-$DRIVER}"; POS=-32000,-32000; [ "${CLAY_SHOW:-0}" = 1 ] && POS=""
+RUN=(stay); case "$CMD" in stage|stills|batch) [ -n "${CLAY_WRAP:-}" ] && { read -r -a RUN <<< "$CLAY_WRAP"; RUN+=(bash "$HERE/stay.sh"); } ;; esac
 case "$CMD:$CAMERA" in tool:*|batch:*|*:|*:res://*|*:user://*) ;; *) [ -f "$CAMERA" ] || { echo "clay.sh $CMD: no such file: $CAMERA (looked for from $PWD)" >&2; exit 2; } ;; esac     # the tool may start a new one
 if [ "$CMD" = motion ]; then
   [ -n "$SPEC" ] || { echo "clay.sh motion: --spec shot.json is required" >&2; exit 2; }
   case "$SPEC" in res://*|user://*) ;; *) [ -f "$SPEC" ] || { echo "clay.sh motion: no such file: $SPEC" >&2; exit 2; } ;; esac
-  SPEC="$(abspath "$SPEC")"; JOB="$(abspath "${TMPDIR:-/tmp}/clay_motion_$$")"
-  REPORT="$JOB.json"; [ -n "$JSON" ] && REPORT="$(abspath "$JSON")"; KEEP="$JOB.take"; [ -n "$TAKE" ] && KEEP="$(abspath "$TAKE")"; rm -f "$REPORT"
-  timeout "${CLAY_LIMIT:-300}" "$G" --headless --path "$PROJECT" -s res://addons/godot_clay/cli/motion_cli.gd -- "motion_spec=$SPEC" "motion_json=$REPORT" "motion_take=$KEEP" ${TAKE:+"motion_install=1"} ${REPAIR:+"motion_repair=$REPAIR"} >&2; rc=$?
+  abspath "$SPEC"; SPEC="$REPLY"; abspath "${TMPDIR:-/tmp}/clay_motion_$$"; JOB="$REPLY"
+  REPORT="$JOB.json"; [ -n "$JSON" ] && { abspath "$JSON"; REPORT="$REPLY"; }; KEEP="$JOB.take"; [ -n "$TAKE" ] && { abspath "$TAKE"; KEEP="$REPLY"; }; gone "$REPORT"
+  stay "$G" "$PROJECT" "${CLAY_LIMIT:-300}" numbers - res://addons/godot_clay/cli/motion_cli.gd "motion_spec=$SPEC" "motion_json=$REPORT" "motion_take=$KEEP" ${TAKE:+"motion_install=1"} ${REPAIR:+"motion_repair=$REPAIR"} >&2; rc=$?
   [ -f "$REPORT" ] || { no_report; exit $rc; }
-  cat "$REPORT"
+  show "$REPORT"
   if [ $rc = 0 ] && [ -n "$OUT" ]; then
-    N="$(sed -n 's/^  "frames": \([0-9]*\).*/\1/p' "$REPORT" | head -1)"; N="${N:-1}"
-    [ -n "$FRAMES" ] || FRAMES="$(for i in 0 1 2 3 4 5 6 7 8; do echo $(((N - 1) * i / 8)); done | sort -nu | paste -sd,)"
+    N=1; while IFS= read -r a; do case "$a" in '  "frames": '[0-9]*) a="${a#*: }"; N="${a%%[!0-9]*}"; break ;; esac; done < "$REPORT"
+    [ -n "$FRAMES" ] || { a=; for i in 0 1 2 3 4 5 6 7 8; do i=$(((N - 1) * i / 8)); [ "$i" = "$a" ] || FRAMES="$FRAMES${FRAMES:+,}$i"; a=$i; done; }
+    a="${SPEC##*/}"; PREFIX="${PREFIX:-${a%.*}}"
     [ -n "$CAMERA" ] || { CAMERA="$JOB.cam.json"; echo '{"camera": []}' > "$CAMERA"; }
-    A=(--project "$PROJECT" --scene res://addons/godot_clay/motion3/motion_stage.tscn --camera "$CAMERA" --frames "$FRAMES" --out "$OUT" --prefix "${PREFIX:-$(basename "${SPEC%.*}")}" --size "${SIZE:-960x960}" --json "$JOB.stills.json")
+    A=(--project "$PROJECT" --scene res://addons/godot_clay/motion3/motion_stage.tscn --camera "$CAMERA" --frames "$FRAMES" --out "$OUT" --prefix "$PREFIX" --size "${SIZE:-960x960}" --json "$JOB.stills.json")
     [ -n "$LOOK" ] && A+=(--look "$LOOK"); [ -n "$DRIVER" ] && A+=(--driver "$DRIVER")
     bash "$HERE/clay.sh" stills "${A[@]}" -- "motion_spec=$SPEC" "motion_take=$KEEP" ${FIGURE:+"motion_look=$FIGURE"} ${VIEW:+"motion_view=$VIEW"} "${EXTRA[@]}" > /dev/null; rc=$?
   fi
@@ -108,11 +119,11 @@ fi
 if [ "$CMD" = rig ]; then
   case "$RIG" in build|bind|check|export) ;; *) echo "clay.sh rig: build | bind | check | export" >&2; exit 2 ;; esac
   [ -f "$SHEET" ] || { echo "clay.sh rig: --sheet FILE is required${SHEET:+, there is no $SHEET}" >&2; exit 2; }
-  if [ -n "$JSON" ]; then REPORT="$(abspath "$JSON")"; else REPORT="$(abspath "${TMPDIR:-/tmp}/clay_report_$$.json")"; fi
-  A=("rig=$RIG" "sheet=$(abspath "$SHEET")" "json=$REPORT"); [ -n "$OUT" ] && A+=("out=$(abspath "$OUT")"); rm -f "$REPORT"
-  timeout "${CLAY_LIMIT:-300}" "$G" --headless --path "$PROJECT" -s res://addons/godot_clay/rig/cli.gd -- "${A[@]}" "${EXTRA[@]}" >&2
+  abspath "${JSON:-${TMPDIR:-/tmp}/clay_report_$$.json}"; REPORT="$REPLY"
+  abspath "$SHEET"; A=("rig=$RIG" "sheet=$REPLY" "json=$REPORT"); [ -n "$OUT" ] && { abspath "$OUT"; A+=("out=$REPLY"); }; gone "$REPORT"
+  stay "$G" "$PROJECT" "${CLAY_LIMIT:-300}" numbers - res://addons/godot_clay/rig/cli.gd "${A[@]}" "${EXTRA[@]}" >&2
   rc=$?
-  if [ -f "$REPORT" ]; then cat "$REPORT"; else no_report; fi
+  if [ -f "$REPORT" ]; then show "$REPORT"; else no_report; fi
   [ -z "$JSON" ] && rm -f "$REPORT"
   exit $rc
 fi
@@ -120,26 +131,26 @@ if [ "$CMD" = perform ]; then
   [ -f "$CAPTURE" ] || { echo "clay.sh perform: --capture FILE is required${CAPTURE:+, there is no $CAPTURE}" >&2; exit 2; }
   [ -n "$OUT" ] || { echo "clay.sh perform: --out DIR is required" >&2; exit 2; }
   [ -z "$PEOPLE" ] || [ -f "$PEOPLE" ] || { echo "clay.sh perform: no such file: $PEOPLE" >&2; exit 2; }
-  if [ -n "$JSON" ]; then REPORT="$(abspath "$JSON")"; else REPORT="$(abspath "${TMPDIR:-/tmp}/clay_perform_$$.json")"; fi
-  [ "$(abspath "$CAPTURE")" = "$REPORT" ] && { echo "clay.sh perform: --json would write over the capture ($CAPTURE)" >&2; exit 2; }
-  A=("perform_capture=$(abspath "$CAPTURE")" "perform_out=$(abspath "$OUT")" "perform_json=$REPORT"); [ -n "$WHO" ] && A+=("perform_who=$WHO"); [ -n "$SHOTS" ] && A+=("perform_shots=$SHOTS"); [ -n "$PEOPLE" ] && A+=("perform_people=$(abspath "$PEOPLE")"); rm -f "$REPORT"
-  timeout "${CLAY_LIMIT:-600}" "$G" --headless --path "$PROJECT" -s res://addons/godot_clay/cli/perform_cli.gd -- "${A[@]}" "${EXTRA[@]}" >&2; rc=$?
-  if [ -f "$REPORT" ]; then cat "$REPORT"; else no_report; fi
+  abspath "${JSON:-${TMPDIR:-/tmp}/clay_perform_$$.json}"; REPORT="$REPLY"; abspath "$CAPTURE"; CAPTURE="$REPLY"; abspath "$OUT"; OUT="$REPLY"
+  [ "$CAPTURE" = "$REPORT" ] && { echo "clay.sh perform: --json would write over the capture ($CAPTURE)" >&2; exit 2; }
+  A=("perform_capture=$CAPTURE" "perform_out=$OUT" "perform_json=$REPORT"); [ -n "$WHO" ] && A+=("perform_who=$WHO"); [ -n "$SHOTS" ] && A+=("perform_shots=$SHOTS"); [ -n "$PEOPLE" ] && { abspath "$PEOPLE"; A+=("perform_people=$REPLY"); }; gone "$REPORT"
+  stay "$G" "$PROJECT" "${CLAY_LIMIT:-600}" numbers - res://addons/godot_clay/cli/perform_cli.gd "${A[@]}" "${EXTRA[@]}" >&2; rc=$?
+  if [ -f "$REPORT" ]; then show "$REPORT"; else no_report; fi
   [ -z "$JSON" ] && rm -f "$REPORT"; exit $rc
 fi
 if [ "$CMD" = stage ]; then
   [ -n "$SCENE" ] || { echo "clay.sh stage: --scene FILE is required" >&2; exit 2; }
   for f in "$SCENE" "$DO" "$CAMERA"; do case "$f" in ""|res://*|user://*) ;; *) [ -f "$f" ] || { echo "clay.sh stage: no such file: $f" >&2; exit 2; } ;; esac; done
-  REPORT="$(abspath "${TMPDIR:-/tmp}/clay_stage_$$.json")"; [ -n "$JSON" ] && REPORT="$(abspath "$JSON")"
-  [ -n "$DO" ] && [ "$(abspath "$DO")" = "$REPORT" ] && { echo "clay.sh stage: --json would write over the commands ($DO)" >&2; exit 2; }
-  rm -f "$REPORT"; A=("stage_scene=$(abspath "$SCENE")" "stage_json=$REPORT"); L=(--headless); W=()
-  [ -n "$DO" ] && A+=("stage_do=$(abspath "$DO")"); [ -n "$CAMERA" ] && A+=("stage_camera=$(abspath "$CAMERA")"); [ "$SAVE" = none ] && A+=(stage_save=none); [ -n "$SAVE" ] && [ "$SAVE" != none ] && A+=("stage_save=$(abspath "$SAVE")")
+  abspath "${JSON:-${TMPDIR:-/tmp}/clay_stage_$$.json}"; REPORT="$REPLY"
+  [ -n "$DO" ] && { abspath "$DO"; DO="$REPLY"; }; [ "$DO" = "$REPORT" ] && { echo "clay.sh stage: --json would write over the commands ($DO)" >&2; exit 2; }
+  gone "$REPORT"; abspath "$SCENE"; A=("stage_scene=$REPLY" "stage_json=$REPORT"); KIND=numbers; AT_=-
+  [ -n "$DO" ] && A+=("stage_do=$DO"); [ -n "$CAMERA" ] && { abspath "$CAMERA"; A+=("stage_camera=$REPLY"); }; [ "$SAVE" = none ] && A+=(stage_save=none); [ -n "$SAVE" ] && [ "$SAVE" != none ] && { abspath "$SAVE"; A+=("stage_save=$REPLY"); }
   if [ -n "$OUT" ]; then
-    A+=("stage_out=$(abspath "$OUT")" "stage_at=${AT:-${FRAMES:-0}}"); L=(--position -32000,-32000); [ "${CLAY_SHOW:-0}" = 1 ] && L=(); [ -n "$DRIVER" ] && L+=(--rendering-driver "$DRIVER")
-    [ -n "$SIZE" ] && A+=("stage_size=$SIZE"); [ -n "$THEME" ] && A+=("stage_theme=$THEME"); [ -n "$FINISH" ] && A+=("stage_finish=$FINISH"); [ -n "${CLAY_WRAP:-}" ] && read -r -a W <<< "$CLAY_WRAP"
+    abspath "$OUT"; A+=("stage_out=$REPLY" "stage_at=${AT:-${FRAMES:-0}}"); KIND="$PICTURES"; AT_="$POS"
+    [ -n "$SIZE" ] && A+=("stage_size=$SIZE"); [ -n "$THEME" ] && A+=("stage_theme=$THEME"); [ -n "$FINISH" ] && A+=("stage_finish=$FINISH")
   fi
-  "${W[@]}" timeout "${CLAY_LIMIT:-300}" "$G" "${L[@]}" --path "$PROJECT" -s res://addons/godot_clay/cli/stage_cli.gd -- "${A[@]}" "${EXTRA[@]}" >&2; rc=$?
-  if [ -f "$REPORT" ]; then cat "$REPORT"; else no_report; fi
+  "${RUN[@]}" "$G" "$PROJECT" "${CLAY_LIMIT:-300}" "$KIND" "$AT_" res://addons/godot_clay/cli/stage_cli.gd "${A[@]}" "${EXTRA[@]}" >&2; rc=$?
+  if [ -f "$REPORT" ]; then show "$REPORT"; else no_report; fi
   [ -z "$JSON" ] && rm -f "$REPORT"; exit $rc
 fi
 if [ "$CMD" = batch ]; then
@@ -149,7 +160,7 @@ if [ "$CMD" = batch ]; then
 fi
 [ -n "$SCENE" ] && [ -n "$CAMERA" ] || { echo "clay.sh: --scene and --camera are required" >&2; exit 2; }
 A=()
-if [ "$CMD" = batch ]; then A+=("clay_batch=$(abspath "$BATCH")"); else A=("clay_scene=$SCENE" "clay_camera=$(abspath "$CAMERA")"); fi
+if [ "$CMD" = batch ]; then { abspath "$BATCH"; A+=("clay_batch=$REPLY"); }; else abspath "$CAMERA"; A=("clay_scene=$SCENE" "clay_camera=$REPLY"); fi
 [ -n "$ANIM" ] && A+=("clay_anim=$ANIM")
 [ -n "$FIRST" ] && A+=("clay_first=$FIRST")
 [ -n "$LAST" ] && A+=("clay_last=$LAST")
@@ -160,9 +171,9 @@ DRV=(); [ -n "$DRIVER" ] && DRV=(--rendering-driver "$DRIVER")
 WRAP=(); [ -n "${CLAY_WRAP:-}" ] && read -r -a WRAP <<< "$CLAY_WRAP"
 
 if [ "$CMD" = tool ]; then
-  [ -n "$OUT" ] && A+=("clay_out=$(abspath "$OUT/x" | sed 's#/x$##')")
+  [ -n "$OUT" ] && { abspath "$OUT/x"; A+=("clay_out=${REPLY%/x}"); }
   POS=(); [ "${CLAY_OFFSCREEN:-0}" = 1 ] && { POS=(--position -32000,-32000); A+=("clay_offscreen=1"); }
-  LOG="$(abspath "${TMPDIR:-/tmp}/clay_tool_$$.log")"
+  abspath "${TMPDIR:-/tmp}/clay_tool_$$.log"; LOG="$REPLY"
   export GPU_LIMIT="${GPU_LIMIT:-${CLAY_LIMIT:-28800}}"     # tools/gpu_queue.sh ends what draws for 5 minutes, but here somebody works in the window
   "${WRAP[@]}" timeout "${CLAY_LIMIT:-28800}" "$G" "${DRV[@]}" "${POS[@]}" --log-file "$LOG" --path "$PROJECT" res://addons/godot_clay/tool/camtool.tscn -- "${A[@]}" "clay_log=$LOG" "${EXTRA[@]}" >&2
   rc=$?
@@ -173,24 +184,23 @@ fi
 
 [ -n "$FRAMES" ] && A+=("clay_frames=$FRAMES")
 [ -n "$PREFIX" ] && A+=("clay_prefix=$PREFIX")
-if [ -n "$JSON" ]; then REPORT="$(abspath "$JSON")"; else REPORT="$(abspath "${TMPDIR:-/tmp}/clay_report_$$.json")"; fi
+abspath "${JSON:-${TMPDIR:-/tmp}/clay_report_$$.json}"; REPORT="$REPLY"
 A+=("clay_json=$REPORT")
-rm -f "$REPORT"
+gone "$REPORT"
 if [ "$CMD" = info ]; then
-  timeout "${CLAY_LIMIT:-300}" "$G" --headless --path "$PROJECT" res://addons/godot_clay/cli/clay_cli.tscn -- "${A[@]}" "${EXTRA[@]}" >&2
+  stay "$G" "$PROJECT" "${CLAY_LIMIT:-300}" numbers - res://addons/godot_clay/cli/clay_cli.gd "${A[@]}" "${EXTRA[@]}" >&2
   rc=$?
 else
   if [ "$CMD" = batch ]; then
-    [ -n "$OUT" ] && { mkdir -p "$OUT"; A+=("clay_out=$(cd "$OUT" && (pwd -W 2>/dev/null || pwd))"); }   # the default of jobs without their own out
+    [ -n "$OUT" ] && { [ -d "$OUT" ] || mkdir -p "$OUT"; stay_folder "$OUT"; A+=("clay_out=$REPLY"); }   # the default of jobs without their own out
   else
     [ -n "$OUT" ] || { echo "clay.sh stills: --out DIR is required" >&2; exit 2; }
-    mkdir -p "$OUT"
-    A+=("clay_out=$(cd "$OUT" && (pwd -W 2>/dev/null || pwd))")
+    [ -d "$OUT" ] || mkdir -p "$OUT"
+    stay_folder "$OUT"; A+=("clay_out=$REPLY")
   fi
-  POS=(--position -32000,-32000); [ "${CLAY_SHOW:-0}" = 1 ] && POS=()
-  "${WRAP[@]}" timeout "${CLAY_LIMIT:-300}" "$G" "${DRV[@]}" "${POS[@]}" --path "$PROJECT" res://addons/godot_clay/cli/clay_cli.tscn -- "${A[@]}" "${EXTRA[@]}" >&2
+  "${RUN[@]}" "$G" "$PROJECT" "${CLAY_LIMIT:-300}" "$PICTURES" "$POS" res://addons/godot_clay/cli/clay_cli.gd "${A[@]}" "${EXTRA[@]}" >&2
   rc=$?
 fi
-if [ -f "$REPORT" ]; then cat "$REPORT"; else no_report; fi
+if [ -f "$REPORT" ]; then show "$REPORT"; else no_report; fi
 [ -z "$JSON" ] && rm -f "$REPORT"
 exit $rc

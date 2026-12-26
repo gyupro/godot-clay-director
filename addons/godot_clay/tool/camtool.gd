@@ -8,6 +8,7 @@ extends Control
 ## Args (after `--`): clay_scene=<res://...tscn> clay_camera=<file.json> [clay_size=WxH] [clay_win=WxH] [clay_out=<dir>]
 ##   [clay_audio=<wav>] [clay_anim=<name>] [clay_first=<f>] [clay_last=<f>] [clay_sidecar=<file>] [clay_offscreen=1] [clay_test=<scenario>]
 
+const Pictures := preload("res://addons/godot_clay/cli/pictures.gd")
 const M := preload("res://addons/godot_clay/cam_math.gd")
 const F := preload("res://addons/godot_clay/cam_follow.gd")
 const IO := preload("res://addons/godot_clay/cam_io.gd")
@@ -1359,12 +1360,12 @@ func _stills() -> void:
 	var sheet := Image.create_empty(640 * 3, 360, false, Image.FORMAT_RGB8)
 	for n in frames.size():
 		var img: Image = await _grab(int(frames[n]))
-		img.save_png("%s/%s_cam_f%04d.png" % [dir, scene_id, int(frames[n])])
+		Pictures.write(img, "%s/%s_cam_f%04d.%s" % [dir, scene_id, int(frames[n]), Pictures.ending()])
 		var small: Image = img.duplicate()
 		small.convert(Image.FORMAT_RGB8)
 		small.resize(640, 360, Image.INTERPOLATE_LANCZOS)
 		sheet.blit_rect(small, Rect2i(0, 0, 640, 360), Vector2i(640 * n, 0))
-	sheet.save_png("%s/%s_cam_sheet.png" % [dir, scene_id])
+	Pictures.write(sheet, "%s/%s_cam_sheet.%s" % [dir, scene_id, Pictures.ending()])
 	review.texture = ImageTexture.create_from_image(sheet)
 	review.visible = true
 	_set_light(was_light)
@@ -1376,7 +1377,7 @@ func _stills() -> void:
 
 func _shot(tag: String) -> void:            # test mode: a picture of the whole tool window
 	var img := get_viewport().get_texture().get_image()
-	img.save_png("%s/tool_%s.png" % [_out_dir(), tag])
+	Pictures.write(img, "%s/tool_%s.%s" % [_out_dir(), tag, Pictures.ending()])
 
 
 # ------------------------------------------------------------------ labels / widgets

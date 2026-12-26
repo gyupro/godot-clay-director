@@ -3,6 +3,7 @@ extends RefCounted
 ## License: AGPL-3.0-or-later (godot_clay). Motions are compiled by motion3, things move as tracks of stage/travel.gd, cameras and cuts are shots/ (its follow and rail cameras) and, for keys
 ## that go straight and look at somebody, the function _free() below.
 const Town := preload("res://demo/cozy/kit/town.gd")
+const Live := preload("res://addons/godot_clay/cli/live.gd")
 const Figure := preload("res://demo/cozy/kit/cube_figure.gd")
 const Sk := preload("res://addons/godot_clay/motion3/compiler/skeleton.gd")
 const Motion3 := preload("res://addons/godot_clay/motion3/clay_motion3.gd")
@@ -49,7 +50,7 @@ var _engine := {}                    # what Sample.at needs, made when a shot of
 func open(film_name: String, other := {}) -> String:
 	name = film_name; var folder := HOME + name + "/"; set_of = Town.new()
 	if FileAccess.file_exists(folder + "film.gd"):
-		var code: GDScript = load(folder + "film.gd"); if code == null or not code.can_instantiate(): return "film.gd of %s does not compile" % name
+		var code: GDScript = load(Live.path(folder + "film.gd")); if code == null or not code.can_instantiate(): return "film.gd of %s does not compile" % name
 		var made: Variant = code.call("film", set_of); if not made is Dictionary: return "film.gd of %s: film(s) must give a Dictionary" % name
 		film = made
 	elif FileAccess.file_exists(folder + "film.json"):

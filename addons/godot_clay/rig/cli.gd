@@ -1,4 +1,4 @@
-extends SceneTree
+extends Node
 ## clay.sh rig build | bind | check | export: a character's sheet (rig/sheet.gd) from the command line. License: AGPL-3.0-or-later (godot_clay).
 ##
 ##   build   the bones: roll, parents, both sides; out: .json (the finished bones), .glb or .tscn (the skeleton)
@@ -12,13 +12,13 @@ const Humanoid := preload("res://addons/godot_clay/rig/humanoid.gd")
 const Measure := preload("res://addons/godot_clay/rig/measure.gd")
 const Sheet := preload("res://addons/godot_clay/rig/sheet.gd")
 
-func _initialize() -> void:
+func run(given: PackedStringArray) -> int:
 	var o := {}
-	for a in OS.get_cmdline_user_args(): var cut := a.find("="); if cut > 0: o[a.left(cut)] = a.substr(cut + 1)
+	for a in given: var cut := a.find("="); if cut > 0: o[a.left(cut)] = a.substr(cut + 1)
 	var report := {"command": o.get("rig", ""), "ok": false}; var code := _run(o, report); report.ok = code == 0
 	if o.has("json"):
 		var f := FileAccess.open(o.json, FileAccess.WRITE); if f: f.store_string(JSON.stringify(report, "  "))
-	print("[rig] ", report.command, " ", "ok" if code == 0 else "FAILED: %s" % [report.get("bad", [])]); quit(code)
+	print("[rig] ", report.command, " ", "ok" if code == 0 else "FAILED: %s" % [report.get("bad", [])]); return code
 
 func _run(o: Dictionary, report: Dictionary) -> int:
 	var what: String = report.command

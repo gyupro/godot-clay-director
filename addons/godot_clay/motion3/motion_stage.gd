@@ -5,6 +5,7 @@ extends Node3D
 ## Arguments after `--` (or the exported values): motion_spec=<request.json>, motion_take=<file made by clay.sh motion --take>, motion_look=<a figure of
 ## figure/looks.gd, or x-bot | y-bot: the mannequin file of a CozyClay install>, motion_view=<degrees round the figure, 0: from the front>.
 
+const ClayStage := preload("res://addons/godot_clay/clay_stage.gd")
 const Motion3 := preload("res://addons/godot_clay/motion3/clay_motion3.gd")
 const Player := preload("res://addons/godot_clay/motion3/player.gd")
 const RigModel := preload("res://addons/godot_clay/motion3/rig_model.gd")
@@ -30,7 +31,7 @@ var _t := 0.0
 
 func _ready() -> void:
 	var a := {}
-	for s: String in OS.get_cmdline_user_args(): var i := s.find("="); if i > 0: a[s.left(i)] = s.substr(i + 1)
+	for s: String in ClayStage.user_args(self): var i := s.find("="); if i > 0: a[s.left(i)] = s.substr(i + 1)
 	spec_file = a.get("motion_spec", spec_file); figure_look = a.get("motion_look", figure_look); view_degrees = float(a.get("motion_view", view_degrees)); content = Node3D.new(); content.name = "Content"; add_child(content)
 	var request := Motion3.request_of(Motion3.read_json(spec_file)) if spec_file != "" else {}; var take := Motion3.load_take(a.motion_take) if a.has("motion_take") else {}
 	if take.is_empty():

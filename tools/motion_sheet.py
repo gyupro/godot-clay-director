@@ -12,7 +12,7 @@ def opt(name, default):
     return default
 cols, width, per = opt("--cols", 6), opt("--width", 480), opt("--per", 24)
 src, out = a[0], a[1]
-files = sorted(f for f in os.listdir(src) if re.search(r"_f\d+\.png$", f))
+files = sorted(f for f in os.listdir(src) if re.search(r"_f\d+\.(png|webp)$", f))
 n = 0
 for s in range(0, len(files), per):
     part = files[s:s + per]
@@ -21,7 +21,7 @@ for s in range(0, len(files), per):
         im = Image.open(os.path.join(src, f)).convert("RGB")
         im = im.resize((width, round(im.height * width / im.width)), Image.LANCZOS)
         d = ImageDraw.Draw(im)
-        label = "f" + str(int(re.search(r"_f(\d+)\.png$", f).group(1)))
+        label = "f" + str(int(re.search(r"_f(\d+)\.(?:png|webp)$", f).group(1)))
         d.rectangle([0, 0, 8 + 8 * len(label), 16], fill=(20, 20, 22))
         d.text((4, 2), label, fill=(255, 255, 255))
         tiles.append(im)
