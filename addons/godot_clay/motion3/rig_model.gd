@@ -68,6 +68,10 @@ static func parts_on(sk: Sk, look: String, size := 1.0) -> Array:
 		out.append({"geo": g, "bones": bones, "tone": p.tone, "hand": p.hand, "joint": p.joint, "ink": ink, "list": list, "edge": EDGE * size, "double": p.get("double", false)})
 	return out
 
+## The same few numbers until there are n: a figure has hundreds of thousands of corners, and one by one they take seconds.
+static func _over_and_over(few: Variant, n: int) -> Variant:
+	while few.size() < n: few.append_array(few.duplicate())
+	few.resize(n); return few
 ## One surface per tone, in the look's own material (look/clay_look.gd), so a stage lights the figure as it lights everything else.
 static func _array_mesh(parts: Array, colours: Dictionary, double := false) -> ArrayMesh:
 	var m := ArrayMesh.new(); var tones := []
@@ -75,12 +79,16 @@ static func _array_mesh(parts: Array, colours: Dictionary, double := false) -> A
 	for tone: String in tones:
 		var pos := PackedVector3Array(); var nor := PackedVector3Array(); var col := PackedColorArray(); var bones := PackedInt32Array(); var weights := PackedFloat32Array(); var a := []; a.resize(Mesh.ARRAY_MAX)
 		for p: Dictionary in parts:
-			if p.tone != tone: continue
-			var g: G.Geo = p.geo
-			for i in g.pos.size():
-				# three's front faces run counter-clockwise, Godot's clockwise
-				var v: int = i - i % 3 + [0, 2, 1][i % 3]; pos.append(g.pos[v]); nor.append(g.nor[v]); col.append(g.col[v] if g.col.size() else Color.WHITE); bones.append_array([p.bones[i / 3], 0, 0, 0]); weights.append_array([1.0, 0.0, 0.0, 0.0])
+			if p.tone != tone or p.geo.pos.is_empty(): continue
+			var g: G.Geo = p.geo; var white := PackedColorArray()
+			if g.col.is_empty(): white.resize(g.pos.size()); white.fill(Color.WHITE)
+			pos.append_array(g.pos); nor.append_array(g.nor); col.append_array(white if g.col.is_empty() else g.col)
+			if p.bones.count(p.bones[0]) == p.bones.size(): bones.append_array(_over_and_over(PackedInt32Array([p.bones[0], 0, 0, 0]), g.pos.size() * 4))
+			else: for b: int in p.bones: bones.append_array([b, 0, 0, 0, b, 0, 0, 0, b, 0, 0, 0])
 		if pos.is_empty(): continue
+		for i in range(1, pos.size(), 3):          # three's front faces run counter-clockwise, Godot's clockwise
+			var v := pos[i]; pos[i] = pos[i + 1]; pos[i + 1] = v; v = nor[i]; nor[i] = nor[i + 1]; nor[i + 1] = v; var c := col[i]; col[i] = col[i + 1]; col[i + 1] = c
+		weights = _over_and_over(PackedFloat32Array([1.0, 0.0, 0.0, 0.0]), pos.size() * 4)
 		a[Mesh.ARRAY_VERTEX] = pos; a[Mesh.ARRAY_NORMAL] = nor; a[Mesh.ARRAY_COLOR] = col; a[Mesh.ARRAY_BONES] = bones; a[Mesh.ARRAY_WEIGHTS] = weights
 		var mat := ClayLook.look_material({"material": "clay", "color": colours.get(tone, colours.body), "vertex_colors": true, "double_sided": double}, {"roughness": colours.roughness}); mat.render_priority = 1 if double else 0
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); m.surface_set_material(m.get_surface_count() - 1, mat)

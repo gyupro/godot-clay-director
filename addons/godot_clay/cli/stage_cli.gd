@@ -73,11 +73,11 @@ func _draw(opened: Dictionary, frames: Array) -> String:
 		if rig == null or not rig.apply_to(cam, f):
 			var v := SceneFile.view(opened, f, _boxes(nodes)); from = v["from"]; cam.fov = v.fov; cam.position = Vector3(v.pos[0], v.pos[1], v.pos[2]); var to := Vector3(v.look_at[0], v.look_at[1], v.look_at[2]); var way := to - cam.position
 			if way.length() > 1e-6: cam.look_at(to, Vector3.UP if absf(way.normalized().y) < 0.9999 else Vector3.FORWARD)
-		for i in (2 if warm else 10): await process_frame
-		await RenderingServer.frame_post_draw; warm = true
-		var name := out if frames.size() == 1 else "%s_f%04d.%s" % [out.get_basename(), f, out.get_extension()]; files.save(port.get_texture().get_image(), name)
+		if not warm: for i in 10: await process_frame          # until everything is on the graphics card
+		warm = true
+		var name := out if frames.size() == 1 else "%s_f%04d.%s" % [out.get_basename(), f, out.get_extension()]; await files.shot(port, name)
 		report.stills.append({"frame": f, "file": name, "size": [size.x, size.y], "camera": {"from": from, "pos": [cam.position.x, cam.position.y, cam.position.z].map(func(v: float) -> float: return snappedf(v, 0.001)), "fov": snappedf(cam.fov, 0.01)}})
-	StageSet.remove(root); port.free(); return files.done()
+	var bad := await files.done(); StageSet.remove(root); port.free(); return bad
 static func _boxes(nodes: Dictionary) -> Array:
 	var out := []
 	for thing: Node3D in nodes.values():

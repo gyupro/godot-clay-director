@@ -69,9 +69,9 @@ static func _mass(m: Dictionary, k: float, level: int) -> G.Geo:
 			var t := n.dot(d) / most
 			if t > 0.5: var q := pow(t, e - 1.0); sum += q * t; out += n * q
 		at.append((c + d / (most * pow(sum, 1.0 / e))) * k); face.append(out.normalized())
-	var g := G.Geo.new()
-	for i: int in ball[1]: g.pos.append(at[i]); g.nor.append(face[i])
-	return Looks._tidy(g)
+	var g := G.Geo.new(); var corners: PackedInt32Array = ball[1]; var pos := PackedVector3Array(); var nor := PackedVector3Array(); pos.resize(corners.size()); nor.resize(corners.size())
+	for i in corners.size(): var c0 := corners[i]; pos[i] = at[c0]; nor[i] = face[c0]
+	g.pos = pos; g.nor = nor; return Looks._tidy(g)
 
 ## A smooth shell along a -> b through rows of [share of the way, half width (along `side`), half depth, shift forward, squareness], drawn as curves.
 const AROUND := 40

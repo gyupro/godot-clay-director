@@ -7,8 +7,12 @@ const M4 := preload("res://addons/godot_clay/stage/m4.gd")
 const JS := preload("res://addons/godot_clay/motion3/js.gd")
 const Rec := preload("res://addons/godot_clay/stage/rec.gd")
 const Travel := preload("res://addons/godot_clay/stage/travel.gd")
-const Take := preload("res://addons/godot_clay/motion3/take.gd")
 const Rigs := preload("res://addons/godot_clay/motion3/rigs/index.gd")
+## Read only when something hangs on somebody: it brings what takes are made with, and a scene of things alone starts much sooner without.
+static var _take: GDScript
+static func _takes() -> GDScript:
+	if _take == null: _take = load("res://addons/godot_clay/motion3/take.gd")
+	return _take
 const BONES := {"hips": "Hips", "spine": "Spine", "chest": "Spine1", "neck": "Neck", "head": "Head", "leftShoulder": "LeftArm", "leftElbow": "LeftForeArm", "leftHand": "LeftHand", "rightShoulder": "RightArm", "rightElbow": "RightForeArm", "rightHand": "RightHand",
 	"leftKnee": "LeftLeg", "leftFoot": "LeftFoot", "rightKnee": "RightLeg", "rightFoot": "RightFoot"}
 
@@ -17,7 +21,7 @@ static func body(take: Dictionary, place := {}) -> Transform3D:
 	var p: Dictionary = place if place.size() else take.get("placement", {}); var at: Array = p.get("position", [0.0, 0.0, 0.0]); return Transform3D(Basis(Vector3.UP, deg_to_rad(float(p.get("yaw", 0.0)))).scaled(Vector3.ONE * float(p.get("scale", 1.0))), Vector3(at[0], at[1], at[2]))
 ## The frame a thing on a bone lives in at a frame of the take. bone null: the whole body, the hips' place with the way the person faces.
 static func at(take: Dictionary, bone: Variant, frame: float, place := {}) -> Transform3D:
-	var up := body(take, place); var turn := up.basis.orthonormalized(); var sk := Rigs.skeleton_for(take.rig); var s := Take.pose(take, sk, clampi(JS.round_i(frame), 0, int(take.frameCount) - 1)); var j: int = sk.index[BONES[bone if bone != null else "hips"]]
+	var up := body(take, place); var turn := up.basis.orthonormalized(); var sk := Rigs.skeleton_for(take.rig); var s: Variant = _takes().pose(take, sk, clampi(JS.round_i(frame), 0, int(take.frameCount) - 1)); var j: int = sk.index[BONES[bone if bone != null else "hips"]]
 	return Transform3D(turn * s.R[j] if bone != null else turn, up * s.P[j])
 
 ## A pose as the nine numbers of a record, to a millionth; {} for one that has none.

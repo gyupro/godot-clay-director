@@ -36,11 +36,12 @@ Times on a GeForce RTX 3050 6 GB, Windows 10, Godot 4.7.2, program start include
 
 | Job | Time |
 |---|---|
-| Camera framing as numbers, no picture | about 3 s |
-| An 11 s movement (walk up, take a torch, walk out), worked out and checked | about 15 s |
-| All movements of the truck example (30 s, two people), without loading | about 36 s, with the Rust part about 11 s |
-| 3 pictures at 960x540 | about 11 s |
-| The park example, very first run: 9 pictures at 640x360 | about 42 s |
+| Camera framing as numbers, no picture | about 3.5 s |
+| An 11 s movement (walk up, take a torch, walk out), worked out and checked | about 10 s |
+| All movements of the truck example (30 s, two people), without loading | about 26 s, with the Rust part 7 to 8 s |
+| 3 pictures at 960x540 | about 5 s |
+| 240 pictures at 1920x1080, a scene with 20 things | about 11 s |
+| The park example, very first run: 9 pictures at 640x360 | about 34 s |
 
 There is no side-by-side timing against Blender yet. For final, photo-like quality Blender is the better tool.
 

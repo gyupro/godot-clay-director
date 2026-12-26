@@ -19,7 +19,6 @@ const People := preload("res://addons/godot_clay/motion3/qa/people_checks.gd")
 const Arm := preload("res://addons/godot_clay/motion3/qa/arm_checks.gd")
 const Drift := preload("res://addons/godot_clay/motion3/qa/held_drift.gd")
 const Reach := preload("res://addons/godot_clay/motion3/qa/key_reach.gd")
-const Explain := preload("res://addons/godot_clay/motion3/qa/explain.gd")
 
 ## {ok, total, problems, goals?, groups, warnings?}; frames are absolute. opts.issues adds the ungrouped issues; opts.explain (on unless false) gives
 ## the groups cause and hint, and a patch on opts.user_spec, the spec as sent.
@@ -29,7 +28,7 @@ static func run_motion_qa(m: Motion, spec: Dictionary, opts := {}) -> Dictionary
 		+ Style.float_checks(m, runs) + Flight.flight_checks(m, runs) + Style.style_checks(m, checks, Checks.limits_of(checks)) + Wrist.wrist_issues(m) + People.people_checks(m, checks) + Drift.held_drift_issues(m) + Reach.key_reach_issues(m, spec) + goals.issues
 	if m.f0: for i: Dictionary in issues: i.frame += m.f0
 	var groups := Sev.summarize(issues)
-	if opts.get("explain", true): Explain.explain_groups(m, spec, groups, opts.get("user_spec"))
+	if opts.get("explain", true) and groups.size(): load("res://addons/godot_clay/motion3/qa/explain.gd").explain_groups(m, spec, groups, opts.get("user_spec"))
 	var warnings := Arm.arm_warnings(m); var out := {"ok": issues.is_empty(), "total": issues.size(), "problems": groups.size(), "groups": groups}
 	if spec.has("goals"): out.goals = goals.results
 	if warnings.size(): out.warnings = warnings

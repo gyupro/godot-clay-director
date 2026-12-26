@@ -44,7 +44,7 @@ static func colours(look: String, tint := Color(TINT), colour: Variant = null) -
 
 # ------------------------------------------------------------------ solids
 static func _moved(g: G.Geo, t: Transform3D) -> G.Geo:
-	for i in g.pos.size(): g.pos[i] = t * g.pos[i]
+	g.pos = t * g.pos
 	var n := t.basis.inverse().transposed()
 	for i in g.nor.size(): g.nor[i] = G.normalize0(n * g.nor[i])
 	return g
@@ -203,12 +203,15 @@ static func _capsule(w: float, length: float, d: float) -> G.Geo:
 	return _tidy(g)
 ## Triangles without area out, and the rest turned to face the way their normals do.
 static func _tidy(g: G.Geo) -> G.Geo:
-	var o := G.Geo.new()
-	for i in range(0, g.pos.size(), 3):
-		var n := (g.pos[i + 1] - g.pos[i]).cross(g.pos[i + 2] - g.pos[i])
+	var o := G.Geo.new(); var pos := g.pos; var nor := g.nor; var to := 0
+	for i in range(0, pos.size(), 3):
+		var a := pos[i]; var b := pos[i + 1]; var c := pos[i + 2]; var u := nor[i]; var v := nor[i + 1]; var w := nor[i + 2]; var n := (b - a).cross(c - a)
 		if n.length_squared() < 1e-18: continue
-		for k: int in ([0, 1, 2] if n.dot(g.nor[i] + g.nor[i + 1] + g.nor[i + 2]) >= 0 else [0, 2, 1]): o.pos.append(g.pos[i + k]); o.nor.append(g.nor[i + k])
-	return o
+		pos[to] = a; nor[to] = u
+		if n.dot(u + v + w) >= 0: pos[to + 1] = b; pos[to + 2] = c; nor[to + 1] = v; nor[to + 2] = w
+		else: pos[to + 1] = c; pos[to + 2] = b; nor[to + 1] = w; nor[to + 2] = v
+		to += 3
+	pos.resize(to); nor.resize(to); o.pos = pos; o.nor = nor; return o
 static func _egg(centre: Vector3, size: Vector3, ws: int, hs: int) -> G.Geo: return _moved(G.to_non_indexed(G.sphere(0.5, ws, hs)), Transform3D(Basis.from_scale(size), centre))
 
 static func _capsules() -> Array:

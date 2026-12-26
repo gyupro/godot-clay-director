@@ -129,7 +129,7 @@ static func place(made: Dictionary, objects: Array, frame: float, take := {}, pe
 	var things := Travel.by_id(objects); var suns := []; var near := []; var pass_of: Object = _pass(made); var halos := []
 	for o: Dictionary in objects:
 		var mine: Dictionary = made.get(o.id, {}); if mine.is_empty(): continue
-		var seen: bool = not Things.is_hidden(o, objects, characters) and Travel.shown(o.id, frame, take, things); var at := Nodes.world(things, o, frame, take, people)
+		var seen: bool = not Things.is_hidden(o, things, characters) and Travel.shown(o.id, frame, take, things); var at := Nodes.world(things, o, frame, take, people)
 		if mine.has("lamp"):
 			var n: Light3D = mine.lamp; n.visible = seen; var aim: Variant = o.light.aim
 			var v := numbers(o, frame, take, at, middle(things, aim.id, frame, take, people) if aim != null and aim.has("id") else [])

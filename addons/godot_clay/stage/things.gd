@@ -317,9 +317,10 @@ static func floor_box(o: Dictionary) -> Dictionary:
 	var s := size_of(o); var a := _of(o, "rot") * M4.DEG; var c := absf(V64.cs(a)); var n := absf(V64.sn(a)); var w: float = (s.width * c + s.depth * n) / 2.0; var d: float = (s.width * n + s.depth * c) / 2.0; var x := _of(o, "x"); var z := _of(o, "z"); var y := _of(o, "y")
 	return {"minX": x - w, "maxX": x + w, "minZ": z - d, "maxZ": z + d, "baseY": y, "topY": y + s.height}
 ## Hidden itself, under something hidden, or on somebody hidden.
-static func is_hidden(o: Variant, objects := [], characters := []) -> bool:
-	var by_id := {}; var seen := {}; var now: Variant = o
-	for each: Variant in objects: if JS.field(each, "id") is String: by_id[each.id] = each
+## objects: the list, or what Travel.by_id made of it: who asks for every thing of a scene makes that once.
+static func is_hidden(o: Variant, objects: Variant = [], characters := []) -> bool:
+	var by_id: Dictionary = objects if objects is Dictionary else {}; var seen := {}; var now: Variant = o
+	if objects is Array: for each: Variant in objects: if JS.field(each, "id") is String: by_id[each.id] = each
 	while now is Dictionary:
 		if now.get("id") is String:
 			if seen.has(now.id): break

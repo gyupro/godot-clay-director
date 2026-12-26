@@ -351,7 +351,7 @@ func _job() -> int:
 				files.save(img, path)
 				e["png"] = path
 		report.frames.append(e)
-	var unwritten := files.done()
+	var unwritten := await files.done()
 	if unwritten != "":
 		report.errors.append(unwritten)
 	for i in rig.blocks.size():

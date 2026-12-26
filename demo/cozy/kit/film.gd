@@ -5,7 +5,7 @@ extends SceneTree
 ##   draw    frames=0..95:12 | 3,20,41 (default 9 across the film)  size=640x360   look= light= floor= theme= (instead of the film's own)  cam=x,y,z,tx,ty,tz[,mm] a camera of your own  cols=3: out/cc/<film>/draw/f0012.png and all of them in draw.png;  into=res://out/cc/mine/ writes into another folder
 ##   sheet   the frames the film names in `ref` beside the pictures of the original: out/cc/<film>/sheet_<name>.png (ours in the original's grid) and both_<name>.png
 ##   words   what a motion spec may say (motion3/describe.gd): topic=essentials | skills | channels | goals | objects | anchors .. name=walkTo
-##   film    from=.. to=..: the frames as pictures in out/cc/<film>/frames (run.sh calls it in parts and makes the mp4)
+##   film    from=.. to=..: straight into out/cc/<film>/part_<from>.mp4 (run.sh calls it in parts and joins them)
 const Play := preload("res://demo/cozy/kit/play.gd")
 const Figure := preload("res://demo/cozy/kit/cube_figure.gd")
 const Player := preload("res://addons/godot_clay/motion3/player.gd")
@@ -20,6 +20,7 @@ const Finish := preload("res://addons/godot_clay/stage/build/finish.gd")
 const Effects := preload("res://addons/godot_clay/look/clay_effects.gd")
 const ClayLook := preload("res://addons/godot_clay/look/clay_look.gd")
 const Pictures := preload("res://addons/godot_clay/cli/pictures.gd")
+const Reel := preload("res://addons/godot_clay/cli/reel.gd")
 const REF := "res://out/cc/ref/"
 var args := {}
 var play := Play.new()
@@ -131,12 +132,16 @@ func _picture(f: int) -> Image:
 func _draw(list: Array) -> String:
 	var to := ProjectSettings.globalize_path(out + "draw"); DirAccess.make_dir_recursive_absolute(to); var all := []; var files := Pictures.new()
 	for f: int in list: var img: Image = await _picture(f); files.save(img.duplicate(), "%s/f%04d.png" % [to, f]); _number(img, f); all.append(img)
-	var bad := files.done(); if bad != "": return bad
+	var bad := await files.done(); if bad != "": return bad
 	var cols := int(args.get("cols", clampi(ceili(sqrt(all.size())), 1, 5))); _tiles(all, cols, mini(all[0].get_width(), 1920 / cols)).save_png(ProjectSettings.globalize_path(out + "draw.png")); print("%d pictures in %s, together in %sdraw.png" % [all.size(), out + "draw", out]); return ""
 func _reel(a: int, b: int) -> String:
-	var to := ProjectSettings.globalize_path(out + "frames"); DirAccess.make_dir_recursive_absolute(to); var files := Pictures.new()
-	for f in range(a, b + 1): files.save(await _picture(f), "%s/f%05d.png" % [to, f])
-	return files.done()
+	var film := Reel.new(); var bad := film.open(ProjectSettings.globalize_path(out + "part_%05d.mp4" % a), port.size, play.fps); if bad != "": return bad
+	await _picture(a)          # the first one waits until everything is on the card
+	for f in range(a, b + 1):
+		_set_frame(f)
+		for i in int(args.get("settle", 0)): await process_frame
+		await film.add(port)
+	return await film.done()
 ## ref: [{"sheet": "stones_1.jpg", "grid": [3, 2], "frames": [10, 40, ..], "cell": [523, 294] (default: 16:9 cells), "at": [frame of ours, ..] when it is another one, "part": [x, y, w, h] the part of our picture theirs shows, 0..1}]; every pair is kept in pairs/
 func _sheets() -> String:
 	var refs: Array = play.film.get("ref", []); if refs.is_empty(): return "film.ref names no pictures of the original"

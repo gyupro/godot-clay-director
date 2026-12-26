@@ -84,7 +84,7 @@ static func place(nodes: Dictionary, objects: Array, frame: float, take := {}, p
 	var things := Travel.by_id(objects)
 	for o: Dictionary in objects:
 		var n: Node3D = nodes.get(o.id); if n == null: continue
-		n.visible = not Things.is_hidden(o, objects, characters) and Travel.shown(o.id, frame, take, things)
+		n.visible = not Things.is_hidden(o, things, characters) and Travel.shown(o.id, frame, take, things)
 		n.transform = M4.to_transform(world(things, o, frame, take, people))
 ## Where one thing is at a frame, as 16 numbers. On somebody who is not there its numbers count as a place in the world.
 static func world(things: Dictionary, o: Dictionary, frame: float, take := {}, people := {}) -> Array:

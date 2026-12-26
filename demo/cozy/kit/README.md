@@ -6,7 +6,7 @@ Films in the manner of CozyClay's own examples, drawn by godot_clay from our own
 bash demo/cozy/run.sh <film> check                                 no window: set, motions, what the checks say, cameras. Motions are kept, only changed ones are compiled again (again=1: all, only=<who>)
 bash demo/cozy/run.sh <film> draw frames=0..95:12 size=640x360     out/cc/<film>/draw.png (frames=3,20,41 too; cam=x,y,z,tx,ty,tz,mm looks from a place of your own; cols=3; into=res://out/cc/mine/ writes elsewhere; look= light= floor= theme= in place of the film's)
 bash demo/cozy/run.sh <film> sheet                                 out/cc/<film>/both_<sheet>.png: the original's rows above ours; sheet_<sheet>.png: ours alone
-bash demo/cozy/run.sh <film> film [part=120] [from= to=]           out/cc/<film>/<film>.mp4, 1280x720
+bash demo/cozy/run.sh <film> film [part=600] [from= to=]           out/cc/<film>/<film>.mp4, 1280x720
 bash demo/cozy/run.sh words essentials                             what a motion spec may say; then: words skills walkTo | words channels | words objects | words goals | words anchors
 ```
 

@@ -16,7 +16,11 @@ const Settle := preload("res://addons/godot_clay/motion3/settle.gd")
 const Seat := preload("res://addons/godot_clay/motion3/seat.gd")
 const Spring := preload("res://addons/godot_clay/motion3/compiler/spring.gd")
 const Bones := preload("res://addons/godot_clay/motion3/bones.gd")
-const Compile := preload("res://addons/godot_clay/motion3/compiler/compile.gd")
+## Read only when a frame has to be solved again: it brings the whole compiler, 73 scripts.
+static var _compile: GDScript
+static func _compiler() -> GDScript:
+	if _compile == null: _compile = load("res://addons/godot_clay/motion3/compiler/compile.gd")
+	return _compile
 
 static var _arm := RegEx.create_from_string("^(Left|Right)(Arm|ForeArm|Hand)")
 
@@ -115,7 +119,7 @@ static func frame_at(m: Motion, f: int) -> Dictionary:
 	var own: Variant = m.own_frame(f)
 	if own != null: return own
 	var solved: Dictionary = m.cache.get_or_add("solved", {})
-	if not solved.has(f): solved[f] = Compile.solve_frame(m, Ch.channels_at(m.baked, f), f)
+	if not solved.has(f): solved[f] = _compiler().solve_frame(m, Ch.channels_at(m.baked, f), f)
 	return solved[f]
 
 ## The record a carried entry moves at in-hand frame f, on that frame's pose s.
