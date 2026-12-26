@@ -44,7 +44,7 @@ static func film(s) -> Dictionary:
 		"ref": [{"sheet": "stones_1.jpg", "grid": [3, 2], "frames": [10, 40, 80, 100, 112, 124], "at": [0, 30, 60, 80, 100, 119]}]}
 ```
 
-More to copy from: `park` (stream, trees, two people), `town_stage`, `town_move`, `town_shoot` (an evening square in three cameras; its set is `town/`), `truck` (night, a cab, a driver), `pillar_jump` (a leap written as a motion spec).
+More to copy from: `park` (stream, trees, two people), `truck` (night, a cab, a driver), `pillar_jump` (a leap written as a motion spec).
 
 ## Words of a film
 
