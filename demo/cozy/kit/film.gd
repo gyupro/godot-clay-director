@@ -94,15 +94,7 @@ func _put_up(size: Vector2i) -> void:
 	var floor: Variant = film.get("floor", true); var opts := {"theme": film.get("theme", "light" if look == "greybox" else "dark"), "grid": floor is String and floor == "grid", "deck": floor is not bool or floor, "maps": files, "own_curve": true, "shadow_distance": film.get("shadow_distance", 40.0)}
 	var room := StageSet.build(stage, play.stage, opts); var deck := room.get_node_or_null("Deck")
 	if floor is String and floor.begins_with("#") and deck != null: for k: String in ["deck_color", "deck_emissive"]: deck.material_override.set_shader_parameter(k, Color.html(floor))
-	if look == "toon":
-		Finish.dress(stage)          # it gives every surface a new material: the lamps are told which ones they light up now
-		for id: String in lamps: if lamps[id].has("surfaces") and nodes.has(id): lamps[id].surfaces = _surfaces(nodes[id])
-static func _surfaces(thing: Node3D) -> Array:
-	var out := []
-	for n: Node in thing.find_children("*", "GeometryInstance3D", true, false):
-		if n.material_override is ShaderMaterial: out.append(n.material_override)
-		elif n is MeshInstance3D and n.mesh != null: for i in n.mesh.get_surface_count(): if n.get_active_material(i) is ShaderMaterial: out.append(n.get_active_material(i))
-	return out
+	if look == "toon": Finish.dress(stage)
 ## Where an effect comes out at a frame, on whatever carries it: a hand, a car, a motion.
 func _emitter(id: String, f: int) -> Dictionary: var o: Dictionary = play.things[id]; var d := M4.decompose(Nodes.world(play.things, o, f, play.take, play.people())); return {"p": d[0], "q": d[1], "level": Travel.level(id, f, play.take) if Travel.shown(id, f, play.take, play.things) else 0.0}
 func _set_frame(f: int) -> void:
