@@ -16,12 +16,12 @@ Godot은 AI가 이해하기 쉽습니다. 장면, 코드, 설정이 전부 글�
 
 | CozyClay | Clay Director |
 |---|---|
-| **밤의 트럭**<br><img src="https://cdn.jsdelivr.net/npm/cozyclay@3.2.2/dist/media/truck-greybox-poster.jpg" width="355" alt="CozyClay: 밤의 트럭"> | [demo/cozy/truck](demo/cozy/truck/film.gd)<br><img src="docs/img/cozy/truck.gif" width="355" alt="Clay Director: 밤의 트럭"> |
+| **밤의 트럭**<br><img src="https://cdn.jsdelivr.net/npm/cozyclay@3.2.2/dist/media/truck-greybox-poster.jpg" width="355" alt="CozyClay: 밤의 트럭"><br>원본을 시댄스(Seedance)로 바꾼 것:<br><img src="https://cdn.jsdelivr.net/npm/cozyclay@3.2.2/dist/media/truck-seedance-poster.jpg" width="355" alt="CozyClay: 밤의 트럭, Seedance"> | [demo/cozy/truck](demo/cozy/truck/film.gd)<br><img src="docs/img/cozy/truck.gif" width="355" alt="Clay Director: 밤의 트럭"> |
 | **기둥 점프**<br><img src="https://cdn.jsdelivr.net/npm/cozyclay@3.2.2/dist/media/cozyclay-seedance-vs-greybox-poster.jpg" width="355" alt="CozyClay: 기둥 점프"> | [demo/cozy/pillar_jump](demo/cozy/pillar_jump/film.gd)<br><img src="docs/img/cozy/pillars.gif" width="355" alt="Clay Director: 기둥 점프"> |
 | **징검돌**<br><img src="https://raw.githubusercontent.com/HaD0Yun/CozyClay/v3.3.10/docs/images/readme/scene-stones.gif" width="355" alt="CozyClay: 징검돌"> | [demo/cozy/stepping_stones](demo/cozy/stepping_stones/film.gd)<br><img src="docs/img/cozy/stones.gif" width="355" alt="Clay Director: 징검돌"> |
 | **마을 광장**<br><img src="https://cdn.jsdelivr.net/npm/cozyclay@3.2.2/dist/media/step-shoot-poster.jpg" width="355" alt="CozyClay: 마을 광장"> | [demo/cozy/town_shoot](demo/cozy/town_shoot/film.gd), [town_stage](demo/cozy/town_stage/film.gd), [town_move](demo/cozy/town_move/film.gd)<br><img src="docs/img/cozy/town.gif" width="355" alt="Clay Director: 마을 광장"> |
 
-CozyClay 그림에서 실사처럼 보이는 쪽은 클레이 영상을 영상 AI(Seedance)에 넣어 뽑은 것입니다. 그 부분은 만들지 않았습니다.
+CozyClay 그림에서 실사처럼 보이는 부분은 클레이 영상을 영상 AI(Seedance)에 넣어 뽑은 것입니다. 그 부분은 만들지 않았습니다.
 
 ## 할 수 있는 것
 
