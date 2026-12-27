@@ -89,15 +89,17 @@ static func _halo(o: Dictionary) -> MeshInstance3D:
 	var n := MeshInstance3D.new(); var quad := QuadMesh.new(); var m := ShaderMaterial.new(); m.shader = preload("res://addons/godot_clay/stage/build/halo.gdshader"); m.set_shader_parameter("halo_color", Color.html(o.glow.color)); m.render_priority = 2
 	n.name = (str(o.id) + "Halo").validate_node_name(); n.mesh = quad; n.material_override = m; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.visible = false; return n
 ## A thing that glows casts no shadow and has surfaces of its own, so that no other thing lights up with it.
+## Keep the node and surface index, not the material: a change of finish replaces the material.
 static func _own_surfaces(thing: Node3D) -> Array:
 	var out := []
 	for n: Node in thing.find_children("*", "GeometryInstance3D", true, false):
 		if n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: n.visible = false; continue
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if n.material_override is ShaderMaterial: n.material_override = n.material_override.duplicate(); out.append(n.material_override)
+		if n.material_override is ShaderMaterial: n.material_override = n.material_override.duplicate(); out.append([n, -1])
 		elif n is MeshInstance3D and n.mesh != null:
 			for i in n.mesh.get_surface_count():
-				if n.get_active_material(i) is ShaderMaterial: var m: ShaderMaterial = n.get_active_material(i).duplicate(); n.set_surface_override_material(i, m); out.append(m)
+				if n.get_active_material(i) is ShaderMaterial:
+					var m: ShaderMaterial = n.get_active_material(i).duplicate(); n.set_surface_override_material(i, m); out.append([n, i])
 	return out
 
 ## Under the "toon" finish (finish.gd) a lamp's fall-off is worked out by the surface: here it only says which one it is, where it stands and how far it shines.
@@ -145,6 +147,9 @@ static func place(made: Dictionary, objects: Array, frame: float, take := {}, pe
 			var d := M4.decompose(at); var g := glow(o, gain(o, frame, take), d[2]); var h: MeshInstance3D = mine.halo; h.visible = seen and g.seen
 			h.transform = Transform3D(Basis.from_scale(Vector3.ONE * maxf(g.size, 1e-6)), V64.to(M4.at(at, [0.0, g.centre, 0.0]))); h.material_override.set_shader_parameter("strength", g.halo)
 			if pass_of != null: h.layers = 0; if h.visible: var c := Color.html(g.color).srgb_to_linear(); halos.append([h.position, g.size, Vector3(c.r, c.g, c.b) * g.halo])
-			for m: ShaderMaterial in mine.surfaces: m.set_shader_parameter("emissive", Color.html(g.color)); m.set_shader_parameter("emissive_intensity", g.strength)
+			for surface: Array in mine.surfaces:
+				var mesh: GeometryInstance3D = surface[0]; var i: int = surface[1]
+				var m: Material = mesh.material_override if i < 0 else (mesh as MeshInstance3D).get_active_material(i)
+				if m is ShaderMaterial: m.set_shader_parameter("emissive", Color.html(g.color)); m.set_shader_parameter("emissive_intensity", g.strength)
 	if pass_of != null: pass_of.halos = halos
 	_flat(made); _on_smoke(made, suns, near)

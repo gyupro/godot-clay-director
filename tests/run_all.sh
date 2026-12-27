@@ -108,6 +108,9 @@ else
 fi
 
 step "2f the stage: things, lamps, cut-outs, scene files, commands"
+timeout 120 "$GODOT" --headless --quit-after 3 --path . -s res://tests/stage/test_glow_finish.gd > "$T/glow_finish.log" 2>&1; rc=$?
+grep -a "^\[glow_finish\]\|SCRIPT ERROR\|Parse Error" "$T/glow_finish.log"
+[ $rc = 0 ] && grep -aq "DONE checks=.* fails=0" "$T/glow_finish.log" && ! grep -aq "SCRIPT ERROR\|Parse Error" "$T/glow_finish.log"; res $? "glow through a change of finish"
 if bash tools/fetch_cozyclay_ref.sh > /dev/null 2>&1 && bash tools/fetch_three_ref.sh > /dev/null 2>&1 && bash tools/fetch_csg_ref.sh > /dev/null 2>&1; then
   SETS="${CLAY_STAGE:-things travel words nodes lights coplanar files commands}"; [ "$SETS" = all ] && SETS=""
   # shellcheck disable=SC2086
