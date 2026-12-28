@@ -51,6 +51,9 @@ func _init() -> void:
 		var r := Motion3.compile({"spec": s})
 		var i: int = s.use.size() - 1
 		check(r.has("error") and ("use[%d].f0" % i) in str(r.get("error")), "invalid start is named: use[%d]" % i)
+	for start: Variant in [-1, 4.5]:
+		var r := Motion3.compile({"spec": spec(120, start)})
+		check("repair $.args.spec.use[1].f0" in str(r.get("error")), "a bad start still says how to repair it: %s" % str(start))
 	var open := spec("auto")
 	open.use.append({"skill": "standIdle", "f0": {"range": [160, 180]}, "args": {"at": [0, 0]}})
 	check(plan(open, Rigs.new_skeleton(Motion3.MODEL)).plans.size() == 1, "an open start is not rejected")

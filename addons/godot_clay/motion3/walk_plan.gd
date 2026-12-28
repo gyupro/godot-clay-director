@@ -9,6 +9,7 @@ const JS := preload("res://addons/godot_clay/motion3/js.gd")
 const Skills := preload("res://addons/godot_clay/motion3/skills/index.gd")
 const Walk := preload("res://addons/godot_clay/motion3/compiler/walk.gd")
 const Frames := preload("res://addons/godot_clay/motion3/skills/frames_auto.gd")
+const UseShape := preload("res://addons/godot_clay/motion3/use_shape.gd")
 const WALK_RATIO := 9.7
 const STRIDE_MIN := 0.25
 const STRIDE_MAX := 0.75
@@ -85,7 +86,7 @@ static func timeline_problem(spec: Dictionary) -> String:
 		var start: Variant = JS.field(uses[i], "f0")
 		if not (start is int or start is float): continue
 		if not JS.is_int(start) or start < 0:
-			return "use[%d].f0 must be an integer frame, 0 or more (the frame the skill starts at), got %s" % [i, JS.raw(uses[i], "f0")]
+			return "use[%d].f0 must be an integer frame, 0 or more (the frame the skill starts at), got %s\n%s" % [i, JS.raw(uses[i], "f0"), UseShape.repair_line("use[%d].f0" % i, JS.field(uses[i], "skill"))]
 		if start > last: return "use[%d].f0 must be an integer frame within 0..%d, got %s" % [i, last, JS.json(start)]
 	return ""
 
