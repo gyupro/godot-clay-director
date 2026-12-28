@@ -26,6 +26,7 @@ The photo-like parts of CozyClay's pictures come from a video AI (Seedance) that
 ## What it does
 
 - **Figures** that stand, walk, sit, reach, take and carry things, jump. You write where and when; the engine works out the steps and checks for sliding feet, bent elbows and hands that miss.
+- **Hair and cloth** that swing with the body and in the wind, and stay off the body and the floor.
 - **Camera**: dolly, follow, rail, handheld shake, lenses in mm, cuts.
 - **Sets**: trees, houses, shops, streets, water, lamps, smoke, clay and cartoon looks.
 - **Rigging**: bones, automatic weights, constraints, IK, layers, GLB in and out.
@@ -55,7 +56,7 @@ There is no side-by-side timing against Blender yet. For final, photo-like quali
 
 ## Start
 
-You need [Godot 4.4 or later](https://godotengine.org/download) (checked with 4.7.2), Git Bash on Windows, and [ffmpeg](https://ffmpeg.org/) for mp4 files.
+You need [Godot 4.4 or later](https://godotengine.org/download) (tested with 4.8: the test scripts and all seven example films), Git Bash on Windows, and [ffmpeg](https://ffmpeg.org/) for mp4 files.
 
 ```bash
 git clone https://github.com/gyupro/godot-clay-director.git

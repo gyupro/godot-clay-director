@@ -26,6 +26,7 @@ CozyClay 그림에서 실사처럼 보이는 부분은 클레이 영상을 영�
 ## 할 수 있는 것
 
 - **인형**: 서기, 걷기, 앉기, 손 뻗기, 물건 집어 나르기, 점프. 언제 어디로 가는지 적으면 엔진이 걸음을 계산하고, 미끄러지는 발, 꺾인 팔꿈치, 빗나간 손을 찾아 알려 줍니다.
+- **머리카락과 옷**: 몸과 바람을 따라 흔들리고, 몸이나 바닥을 뚫지 않게 막습니다.
 - **카메라**: 다가가기, 따라가기, 레일, 손에 든 흔들림, 렌즈 mm, 컷.
 - **세트**: 나무, 집, 가게, 길, 물, 가로등, 연기, 점토 느낌과 만화 느낌.
 - **리깅**: 뼈, 자동 웨이트, 컨스트레인트, IK, 레이어, GLB 읽기와 쓰기.
@@ -55,7 +56,7 @@ Blender와 나란히 재어 본 비교는 아직 없습니다. 사진 같은 최
 
 ## 시작하기
 
-[Godot 4.4 이상](https://godotengine.org/download)(4.7.2에서 확인)이 필요합니다. Windows는 Git Bash, mp4로 묶으려면 [ffmpeg](https://ffmpeg.org/)도 있어야 합니다.
+[Godot 4.4 이상](https://godotengine.org/download)(4.8에서 테스트했습니다: 검사 스크립트와 예시 영상 7개 전부)이 필요합니다. Windows는 Git Bash, mp4로 묶으려면 [ffmpeg](https://ffmpeg.org/)도 있어야 합니다.
 
 ```bash
 git clone https://github.com/gyupro/godot-clay-director.git

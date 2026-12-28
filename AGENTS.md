@@ -20,7 +20,7 @@ Look up exact keys there: camera blocks "카메라 블록 레퍼런스", cues "�
 ## 1. Setup (once per machine)
 
 - `.clay.env` in the repo root (not committed): `GODOT` (needed); optional `CLAY_DRIVER`, `COZYCLAY`, `CLAY_WRAP`, `BLENDER` (only for `tests/rig`).
-  Copy `clay.env.example`. Checked with the Godot 4.7.2 console exe and `d3d12` on Windows.
+  Copy `clay.env.example`. Checked with the Godot 4.8 console exe and `d3d12` on Windows.
 - `CLAY_WRAP="bash <this folder>/tools/gpu_queue.sh"` makes all that draws wait in line, one program at a time, also when several agents work at once.
   `bash tools/gpu_queue.sh --list` shows who draws and who waits.
 - **Godot stays open between commands** (`addons/godot_clay/bin/stay.sh`): the first one reads the scripts, the next ones begin at once. Nothing to do for it: changed films and data are read anew,
