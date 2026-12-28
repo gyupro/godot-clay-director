@@ -108,6 +108,8 @@ func _run(prepared: Variant) -> Dictionary:
 	var t0 := Time.get_ticks_msec(); var asked := lift_request(prepared, _opts.get("probes")); var spec: Variant = asked.spec; var ctx := {"sk": _sk, "scene": _scene, "lenient": _opts.get("lenient", false)}
 	if _opts.get("checks"): _checks = Names.name_checks({"checks": _opts.checks}).checks
 	if not spec is Dictionary: return {"error": INVALID + "spec must be an object"}
+	var impossible := Plan.timeline_problem(spec)
+	if impossible != "": return {"error": INVALID + impossible}
 	_plans = Plan.plan_walks(spec, ctx.merged({"trial": _trial})); var auto := JS.same(spec.get("frames"), "auto")
 	var r := Frames.resolve_frames(Plan.apply_walk_plans(spec, _plans) if auto else spec, ctx)
 	if r.has("error"): return r

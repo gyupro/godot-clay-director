@@ -8,6 +8,7 @@ extends RefCounted
 const JS := preload("res://addons/godot_clay/motion3/js.gd")
 const Skills := preload("res://addons/godot_clay/motion3/skills/index.gd")
 const Walk := preload("res://addons/godot_clay/motion3/compiler/walk.gd")
+const Frames := preload("res://addons/godot_clay/motion3/skills/frames_auto.gd")
 const WALK_RATIO := 9.7
 const STRIDE_MIN := 0.25
 const STRIDE_MAX := 0.75
@@ -70,10 +71,28 @@ static func _start(spec: Dictionary, before: Array, f0: float, ctx: Dictionary) 
 	var st := Walk.state_at(JS.list(r.spec.get("keys")).filter(func(k: Variant) -> bool: return k is Dictionary and JS.is_num(k.get("f")) and k.get("set") is Dictionary), f0)
 	return {"state": st, "ends": r.used.map(func(u: Dictionary) -> int: return u.end)} if JS.is_vec3(st.get("foot_l")) and JS.is_vec3(st.get("foot_r")) else null
 
+## An impossible fixed timeline cannot benefit from cadence search. Open skill starts may still be resolved later.
+## Only requests that would plan a walk are checked here; all other validation stays in the normal pipeline.
+static func timeline_problem(spec: Dictionary) -> String:
+	var uses := JS.list(spec.get("use"))
+	if not uses.any(_plans): return ""
+	var frames: Variant = spec.get("frames", "auto")
+	var automatic: bool = frames is String and frames == "auto"
+	if not automatic and (not JS.is_int(frames) or frames < 1 or frames > Frames.MAX_FRAMES):
+		return "spec.frames must be an integer 1..%d or \"auto\", got %s" % [Frames.MAX_FRAMES, JS.got(spec, "frames")]
+	var last := Frames.MAX_FRAMES - 1 if automatic else int(frames) - 1
+	for i in uses.size():
+		var start: Variant = JS.field(uses[i], "f0")
+		if not (start is int or start is float): continue
+		if not JS.is_int(start) or start < 0:
+			return "use[%d].f0 must be an integer frame, 0 or more (the frame the skill starts at), got %s" % [i, JS.raw(uses[i], "f0")]
+		if start > last: return "use[%d].f0 must be an integer frame within 0..%d, got %s" % [i, last, JS.json(start)]
+	return ""
+
 ## [{i, args, end, note}] for every walkTo with arrive. ctx: {sk, scene, trial: a spec -> the QA groups of its compile, or null when it does not compile}.
 static func plan_walks(spec: Variant, ctx: Dictionary) -> Array:
 	var plans := []; var uses := JS.list(JS.field(spec, "use"))
-	if not uses.any(_plans): return plans
+	if not uses.any(_plans) or timeline_problem(spec) != "": return plans
 	var trials := CARRY_TRIALS if _carries(spec) else TRIALS; var cache: Dictionary = ctx.sk.cache.get_or_add("walk_plans", {})
 	for i in uses.size():
 		var u: Variant = uses[i]
