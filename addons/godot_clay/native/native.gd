@@ -1,8 +1,8 @@
 extends RefCounted
-## The slowest calculations of the movement, compiled (native/clay_rs, Rust). Where the library is missing, was built for another version of these scripts, or
+## The slowest calculations of the movement and of the clay surface, compiled (native/clay_rs, Rust). Where the library is missing, was built for another version of these scripts, or
 ## CLAY_NATIVE=0 is set, core() is null and the same calculation runs in GDScript: slower, the same movement.   License: AGPL-3.0-or-later (godot_clay).
 const LIBRARY := "res://addons/godot_clay/native/clay_rs.gdextension"
-const VERSION := 2                    # raised with every change of what is handed over; native/clay_rs/src/lib.rs says the same
+const VERSION := 3                    # raised with every change of what is handed over; native/clay_rs/src/lib.rs says the same
 static var on := OS.get_environment("CLAY_NATIVE") != "0"
 static var _core: Object = null
 static var _asked := false

@@ -43,6 +43,7 @@ bash tests/parity.sh | tail -25; res "${PIPESTATUS[0]}" "parity"
 step "2 engine, scene bridge, files"
 timeout 120 "$GODOT" --headless --path . -s res://tests/test_rig.gd -- tmp="$T/files" 2>&1 | grep -a "^\[rig\]\|SCRIPT ERROR\|Parse Error"; res "${PIPESTATUS[0]}" "test_rig"
 timeout 120 "$GODOT" --headless --path . -s res://tests/test_swing.gd 2>&1 | grep -a "^\[swing\]\|SCRIPT ERROR\|Parse Error"; res "${PIPESTATUS[0]}" "test_swing"
+timeout 120 "$GODOT" --headless --path . -s res://tests/test_detail.gd 2>&1 | grep -a "^\[detail\]\|SCRIPT ERROR\|Parse Error"; res "${PIPESTATUS[0]}" "test_detail"
 timeout 120 "$GODOT" --headless --path . -s res://tests/test_opens.gd 2>&1 | grep -a "^\[opens\]\|Parse Error"; res "${PIPESTATUS[0]}" "test_opens"
 timeout 120 "$GODOT" --headless --path . -s res://tests/test_stay.gd 2>&1 | grep -a "^stay:\|^FAIL\|Parse Error"; res "${PIPESTATUS[0]}" "test_stay"
 

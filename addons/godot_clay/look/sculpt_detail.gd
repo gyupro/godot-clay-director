@@ -9,9 +9,11 @@ extends RefCounted
 ## Vertices are welded by position before anything moves, so both sides of a sphere's seam (or a box's edge) move together; a box or
 ## a one-segment cylinder is subdivided until its edges are a fraction of a bump; the base is shrunk by the bump height first so the
 ## lumps end inside the declared size. The result is non-indexed.
+## The slow part (from the welding on) is compiled: native/clay_rs/src/detail.rs says the same as _lumps, to the last bit (tests/test_detail.gd).
 
 const G := preload("res://addons/godot_clay/look/sculpt_geom.gd")
 const N := preload("res://addons/godot_clay/look/sculpt_noise.gd")
+const Native := preload("res://addons/godot_clay/native/native.gd")
 
 ## Bump height at amount 1, as a fraction of the part's smallest half-extent.
 const DETAIL_RELIEF := 0.35
@@ -161,7 +163,27 @@ static func apply(geo: G.Geo, part: Dictionary) -> G.Geo:
 	var longest := maxf(size.x, maxf(size.y, size.z))
 	var relief := amount * DETAIL_RELIEF * minf(half.x, minf(half.y, half.z))
 	G.scale_geo(geo, (half.x - relief) / half.x, (half.y - relief) / half.y, (half.z - relief) / half.z)
+	# a mirrored copy reads the noise at -x, so it lumps as its source's reflection
+	var seed_value := N.part_seed(part, int(part.detail.seed))
+	var random := N.seeded_random(seed_value)
+	var say := PackedFloat64Array([longest * 1e-5, longest / part.detail.scale / EDGES_PER_BUMP, relief, part.detail.scale / longest,
+		random.next() * 64.0, random.next() * 64.0, random.next() * 64.0, -1.0 if N.is_mirror_copy(part) else 1.0])
 	var source := G.to_non_indexed(geo)
+	var core := Native.core()
+	var made: Array = core.detail(source.pos, say, seed_value) if core != null else []
+	if made.is_empty():
+		return _lumps(source, say, seed_value)
+	var detailed := G.Geo.new()
+	detailed.pos = made[0]
+	detailed.nor = made[1]
+	return detailed
+
+
+## say: [weld distance, longest edge, relief, frequency of the noise, its offset x, y, z, -1 for a mirrored copy]
+static func _lumps(source: G.Geo, say: PackedFloat64Array, seed_value: int) -> G.Geo:
+	var relief := say[2]
+	var frequency := say[3]
+	var flip := say[7]
 	var position := PackedFloat64Array()
 	position.resize(source.pos.size() * 3)
 	for i in source.pos.size():
@@ -169,7 +191,7 @@ static func apply(geo: G.Geo, part: Dictionary) -> G.Geo:
 		position[3 * i + 1] = source.pos[i].y
 		position[3 * i + 2] = source.pos[i].z
 	# snap every vertex onto its welded twin so split decisions and midpoints match bit for bit
-	var eps := longest * 1e-5
+	var eps := say[0]
 	var welded := _weld(position, eps)
 	var ids: PackedInt32Array = welded.ids
 	var count: int = welded.count
@@ -183,7 +205,7 @@ static func apply(geo: G.Geo, part: Dictionary) -> G.Geo:
 		else:
 			for k in 3:
 				position[3 * v + k] = position[3 * first[id] + k]
-	position = _subdivide(position, longest / part.detail.scale / EDGES_PER_BUMP)
+	position = _subdivide(position, say[1])
 	welded = _weld(position, eps)
 	ids = welded.ids
 	count = welded.count
@@ -195,19 +217,14 @@ static func apply(geo: G.Geo, part: Dictionary) -> G.Geo:
 		var f := 3 * (v / 3)
 		for k in 3:
 			normal[3 * id + k] += faces[f + k]
-	# noise per welded vertex; a mirrored copy reads it at -x, so it lumps as its source's reflection
-	var seed_value := N.part_seed(part, int(part.detail.seed))
-	var random := N.seeded_random(seed_value)
-	var offset := [random.next() * 64.0, random.next() * 64.0, random.next() * 64.0]
-	var frequency: float = part.detail.scale / longest
-	var flip := -1.0 if N.is_mirror_copy(part) else 1.0
+	# noise per welded vertex
 	var lift := PackedFloat64Array()
 	lift.resize(count)
 	lift.fill(NAN)
 	for v in ids.size():
 		var id := ids[v]
 		if is_nan(lift[id]):
-			lift[id] = absf(N.fbm3(flip * position[3 * v] * frequency + offset[0], position[3 * v + 1] * frequency + offset[1], position[3 * v + 2] * frequency + offset[2], seed_value))
+			lift[id] = absf(N.fbm3(flip * position[3 * v] * frequency + say[4], position[3 * v + 1] * frequency + say[5], position[3 * v + 2] * frequency + say[6], seed_value))
 	var low := INF
 	var high := -INF
 	for value in lift:
