@@ -89,6 +89,8 @@ for q in ${CLAY_LIVING-steps gaze walks stride:third=1 stride:third=2 stride:thi
 done
 
 step "2e the 3.3 motion engine"
+timeout 60 "$GODOT" --headless --path . -s res://tests/motion3/test_walk_preflight.gd > "$T/walk_preflight.log" 2>&1
+rc=$?; [ $rc = 0 ] && grep -aq "DONE checks=.* fails=0" "$T/walk_preflight.log"; res "$?" "test_walk_preflight"; grep -a "^\[walk preflight\]\|SCRIPT ERROR\|Parse Error" "$T/walk_preflight.log"
 CLAY_LIMIT=120 $CLAY motion --spec demo/motion3_demo.json --json "$T/motion3.json" > /dev/null 2> "$T/motion3.log"; rc=$?
 node -e '
 const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")), bad = [];
