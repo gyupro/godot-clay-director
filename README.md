@@ -90,7 +90,8 @@ Open this folder in Claude Code or a similar agent and say, for example:
 - Walking is usable, but the head glides, the shoulders hardly move, and a raised hand sometimes freezes.
 - Figures only, no people with faces.
 - Only checked on Windows with Direct3D 12. Linux, macOS and Vulkan are untested.
-- Command line and text files only: no editor and no MCP server. CozyClay has both, and runs in a browser.
+- No editor yet: selecting and moving things by hand, and chatting about what is selected, is in [TODO.md](TODO.md). CozyClay has an editor and runs in a browser.
+- Everything goes through text files and one command, `clay.sh`. An AI agent that can run commands, such as Claude Code or Codex, needs no MCP server; a chat app that cannot run commands is not supported yet.
 - The first command takes 3 to 13 seconds longer than the next ones: Godot reads the scripts.
 - `docs/reference.md`, the full manual, is in Korean.
 

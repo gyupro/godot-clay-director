@@ -41,7 +41,7 @@
 
 **Use**
 
-- [ ] An MCP server
+- [ ] Later: an MCP server, for chat apps that cannot run commands (Claude Code and Codex do not need it)
 - [ ] A timing against Blender, the same scene on the same computer
 
 ## 할 일
@@ -86,5 +86,5 @@
 
 **쓰기**
 
-- [ ] MCP 서버
+- [ ] 나중에: 명령을 실행할 수 없는 채팅 앱을 위한 MCP 서버 (Claude Code와 Codex에는 필요 없음)
 - [ ] 같은 장면, 같은 컴퓨터에서 Blender와 시간 비교
