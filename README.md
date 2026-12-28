@@ -52,6 +52,10 @@ Times on a GeForce RTX 3050 6 GB, Windows 10, Godot 4.7.2, for a whole command:
 
 **PNG or WebP.** Pictures are PNG. `CLAY_PICTURES=webp` in `.clay.env` makes them WebP. Both keep every pixel. PNG is saved faster: 240 pictures at 1920x1080 take 3.4 s and 112 MB, as WebP 4.9 s and 74 MB.
 
+**Shapes are kept.** Trees, food, lamps and other clay shapes are worked out once and kept in `.godot/clay_shapes`. The next Godot reads them from there. The things of a town square (182) take 6.6 s to build the first time and about 1.4 s after that. When a shape or the engine's code changes, it is worked out again. The folder may be deleted at any time; `CLAY_SHAPES=0` switches this off. In films of the kit (`demo/cozy`), only things that can move are placed again for each picture.
+
+**Films are packed on the graphics card.** With an NVIDIA card and an ffmpeg that can use it, the card makes the mp4; otherwise the processor does. Packing 222 pictures at 1920x1080 took 2.6 s instead of 6.3 s. The picture is about equally good, but the file is larger: 1.5 to 1.8 times in two films. For the smaller file, write `CLAY_GPU=0` in `.clay.env`. AMD and Intel cards are not used for this yet.
+
 There is no side-by-side timing against Blender yet. For final, photo-like quality Blender is the better tool.
 
 ## Start

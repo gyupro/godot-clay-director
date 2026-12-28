@@ -10,7 +10,8 @@ const Rec := preload("res://addons/godot_clay/stage/rec.gd")
 const M4 := preload("res://addons/godot_clay/stage/m4.gd")
 ## A sculpt shows no wood, brick or leaves and no room mirrored in it: CozyClay 3.3.10 draws copies of its materials (shared-sculpt.js), and three.js leaves what draws those out of a copy. true: they stay.
 static var patterned := false
-const KEPT := 64                   # recipes whose meshes are kept
+const KEPT := 6000000              # so many points of meshes are kept (some 40 bytes each)
+const Store := preload("res://addons/godot_clay/stage/build/shape_store.gd")
 
 static func _packed(list: Array) -> Array: return list.map(func(p: Array) -> PackedFloat64Array: return PackedFloat64Array(p))
 ## A drawn part (Recipe.expand) in the form the shapes of look/ take: vectors, packed points, seeds as numbers.
@@ -40,17 +41,26 @@ static func part_geo(part: Dictionary, all: Array, coloured := true) -> G.Geo:
 	return repeated(geo, part)
 
 static var _kept := {}
+static var _points := 0
+## What takes long about a recipe, as plain data, one a drawn part: the points of a mesh, or where the copies of a scattered part lie.
+static func _shaped(all: Array, coloured: bool) -> Array:
+	var out := []
+	for part: Dictionary in all:
+		if part.has("op"): continue
+		var d := {} if part.shape != "scatter" else Sculpt.scatter_data(shape_part(part), true); var geo: G.Geo = d.geo if d else part_geo(part, all, coloured); d.geo = [geo.pos, geo.nor, geo.col, geo.idx]; out.append(d)
+	return out
 static func _parts(recipe: Dictionary, coloured: bool) -> Array:
 	var key := ("c|" if coloured else "f|") + Rec.json(recipe)
-	if not _kept.has(key):
-		var all := Recipe.expand(recipe); var rows := []
-		for part: Dictionary in all:
-			if part.has("op"): continue
-			if part.shape == "scatter": var node := Sculpt._part_node(shape_part(part), Callable()) as MultiMeshInstance3D; rows.append({"part": part, "multi": node.multimesh, "tints": node.get_meta("sculpt_instances").colors}); node.free()
-			else: rows.append({"part": part, "mesh": Sculpt.make_mesh(part_geo(part, all, coloured))})
-		if _kept.size() >= KEPT: _kept.erase(_kept.keys()[0])
-		_kept[key] = rows
-	return _kept[key]
+	if _kept.has(key): var k: Array = _kept[key]; _kept.erase(key); _kept[key] = k; return k[0]          # what was used last goes last
+	var all := Recipe.expand(recipe); var rows := []; var points := 0; var n := 0; var shaped: Variant = Store.read(key)
+	if shaped == null: shaped = _shaped(all, coloured); Store.write(key, shaped)
+	for part: Dictionary in all:
+		if part.has("op"): continue
+		var d: Dictionary = shaped[n]; n += 1; var geo := G.Geo.new(); geo.pos = d.geo[0]; geo.nor = d.geo[1]; geo.col = d.geo[2]; geo.idx = d.geo[3]; points += geo.pos.size()
+		if part.shape == "scatter": var node := Sculpt._part_node(shape_part(part), Callable(), d.merged({"geo": geo}, true)) as MultiMeshInstance3D; points += d.transforms.size(); rows.append({"part": part, "multi": node.multimesh, "tints": node.get_meta("sculpt_instances").colors}); node.free()
+		else: rows.append({"part": part, "mesh": Sculpt.make_mesh(geo)})
+	while _kept.size() and _points + points > KEPT: var old: String = _kept.keys()[0]; _points -= _kept[old][1]; _kept.erase(old)
+	_kept[key] = [rows, points]; _points += points; return rows
 
 ## The variants of a surface of the stage: one whose faces have to win over others in the same plane by so many steps (coplanar.gd), and glass, which counts as solid in the soft dark.
 static func pulled(rank: int, look: Dictionary) -> Dictionary: return look.merged({"variants": look.get("variants", []) + (["CLAY_PULLED"] if rank > 0 else []) + (["CLAY_SOLID_GLASS"] if look.get("material") is String and look.material == "glass" else [])}, true)

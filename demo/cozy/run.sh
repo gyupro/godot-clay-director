@@ -8,7 +8,7 @@
 main() {          # read whole before it runs: the file may change meanwhile
 case "$0" in */*) cd "${0%/*}/../.." || exit 1 ;; *) cd ../.. || exit 1 ;; esac
 . addons/godot_clay/bin/stay.sh; stay_folder .; HERE="$REPLY"          # Godot stays open between two commands
-[ -f .clay.env ] && . ./.clay.env; [ -n "$COZYCLAY" ] && export COZYCLAY; [ -n "$CLAY_PICTURES" ] && export CLAY_PICTURES
+[ -f .clay.env ] && . ./.clay.env; [ -n "$COZYCLAY" ] && export COZYCLAY; [ -n "$CLAY_PICTURES" ] && export CLAY_PICTURES; [ -n "$CLAY_GPU" ] && export CLAY_GPU
 GODOT="${GODOT:-godot}"; film="$1"; mode="${2:-check}"; shift 2 2>/dev/null
 [ -n "$film" ] || { sed -n 2,8p "$0"; exit 2; }
 [ "$film" = words ] && { set -- "topic=$mode" "name=$1"; mode=words; film=park; wide=6000; }

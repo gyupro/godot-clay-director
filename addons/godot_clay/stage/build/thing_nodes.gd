@@ -80,12 +80,22 @@ static func _shader(s: Shader) -> Shader:
 
 ## Every thing where it is at a frame, and seen or not. take: {frameCount, fps, objects?} (travel.gd). people: {id: {take, place?}} for what hangs on somebody, or
 ## {id: {at: Callable(bone or null, frame) -> Transform3D}} for a body that is moved in another way. characters: records of people, a hidden one hides what it holds.
-static func place(nodes: Dictionary, objects: Array, frame: float, take := {}, people := {}, characters := []) -> void:
+## only: the records that can be elsewhere at another frame (moving()), when all have been placed once and no record was changed since.
+static func place(nodes: Dictionary, objects: Array, frame: float, take := {}, people := {}, characters := [], only: Variant = null) -> void:
 	var things := Travel.by_id(objects)
-	for o: Dictionary in objects:
+	for o: Dictionary in (objects if only == null else only):
 		var n: Node3D = nodes.get(o.id); if n == null: continue
 		n.visible = not Things.is_hidden(o, things, characters) and Travel.shown(o.id, frame, take, things)
 		n.transform = M4.to_transform(world(things, o, frame, take, people))
+## The records a take can move, show or hide: on somebody, on a way, with a track, or under one that is. An empty in a scene with a way may ride it.
+static func moving(objects: Array, take := {}) -> Array:
+	var things := Travel.by_id(objects); var tracks: Dictionary = take.get("objects", {}); var ways := objects.any(func(o: Dictionary) -> bool: return o.get("path") != null)
+	return objects.filter(func(o: Dictionary) -> bool:
+		var seen := {}; var now: Variant = o; if ways and o.get("renderer") == Things.EMPTY: return true
+		while now is Dictionary and not seen.has(now.id):
+			if now.get("attach") != null or now.get("path") != null or tracks.has(now.id): return true
+			seen[now.id] = true; now = things.get(now.get("parent"))
+		return false)
 ## Where one thing is at a frame, as 16 numbers. On somebody who is not there its numbers count as a place in the world.
 static func world(things: Dictionary, o: Dictionary, frame: float, take := {}, people := {}) -> Array:
 	var hold: Variant = o.get("attach")

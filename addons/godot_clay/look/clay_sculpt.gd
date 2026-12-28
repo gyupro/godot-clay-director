@@ -86,13 +86,20 @@ static func part_geo(part: Dictionary, coloured: bool = true) -> G.Geo:
 	return geo
 
 
-static func _part_node(part: Dictionary, material_for: Callable) -> Node3D:
+## Where the copies of a scattered part lie and how they are tinted: all that takes long about it.
+static func scatter_data(part: Dictionary, coloured: bool) -> Dictionary:
+	var layout := Scatter.scatter_layout(part)
+	layout["colors"] = scatter_colours(part, layout.transforms) if coloured else PackedColorArray()
+	return layout
+
+
+static func _part_node(part: Dictionary, material_for: Callable, known := {}) -> Node3D:
 	var coloured := not material_for.is_valid()
 	var scatter: bool = part.shape == "scatter"
 	var layout := {}
 	var mesh_geo: G.Geo
 	if scatter:
-		layout = Scatter.scatter_layout(part)
+		layout = known if known else scatter_data(part, coloured)
 		mesh_geo = layout.geo
 	else:
 		# gradients and scatter tints belong to the shaded look; a flat display mode (material_for) ignores them
@@ -116,7 +123,7 @@ static func _part_node(part: Dictionary, material_for: Callable) -> Node3D:
 		mm.mesh = mesh
 		var transforms: Array = layout.transforms
 		mm.instance_count = transforms.size()
-		var colours := scatter_colours(part, transforms) if coloured else PackedColorArray()
+		var colours: PackedColorArray = layout.colors
 		for i in transforms.size():
 			mm.set_instance_transform(i, transforms[i])
 			if coloured:

@@ -12,9 +12,9 @@ const GONE := 15          # seconds without a sign of who gave the job
 const ALONE := 75          # the exit code of a job that needs a Godot of its own; bin/stay.sh starts one
 ## What scripts may keep from job to job: made of nothing but the engine's own files, or found again by all that it was made from.
 const KEPT := {
-	"cli/live.gd": ["room", "read"], "look/clay_effects.gd": ["_atlas"], "look/clay_look.gd": ["_shaders", "_globals_ready", "_room", "_dfg"], "look/clay_patterns.gd": ["_textures"], "motion3/correct.gd": ["_sides"], "motion3/figure/joints.gd": ["_read"],
+	"cli/live.gd": ["room", "read"], "cli/card.gd": ["_packs"], "look/clay_effects.gd": ["_atlas"], "look/clay_look.gd": ["_shaders", "_globals_ready", "_room", "_dfg"], "look/clay_patterns.gd": ["_textures"], "motion3/correct.gd": ["_sides"], "motion3/figure/joints.gd": ["_read"],
 	"motion3/qa/floor.gd": ["_regions"], "motion3/v64.gd": ["_bits", "_trig", "_exps", "_tans", "_pows"], "stage/commands.gd": ["_schemas", "sheet_url"],
-	"motion3/object_pose.gd": ["_compile"], "motion3/rigs/adapt.gd": ["_x_bot", "_ref"], "motion3/rigs/templates.gd": ["_all", "_names"], "native/native.gd": ["on", "_core", "_asked"], "stage/attach.gd": ["_take"],
+	"motion3/object_pose.gd": ["_compile"], "motion3/rigs/adapt.gd": ["_x_bot", "_ref"], "motion3/rigs/templates.gd": ["_all", "_names"], "native/native.gd": ["on", "_core", "_asked"], "stage/attach.gd": ["_take"], "build/sculpt_node.gd": ["_kept", "_points"], "build/shape_store.gd": ["on", "_code"],
 	"stage/build/stage_set.gd": ["_far"], "stage/build/thing_nodes.gd": ["_see_through"], "stage/kits.gd": ["_kits"], "stage/nfc.gd": ["_dec", "_comp", "_ccc"], "stage/schema.gd": ["_patterns"],
 	"kit/mannequin.gd": ["_ball", "_made"]}
 ## What a script begins with when that is more than an empty list or a plain number.

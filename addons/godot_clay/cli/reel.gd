@@ -1,10 +1,10 @@
 extends RefCounted
-## Drawn frames straight into a film or into picture files. The graphics card hands each frame over when it is ready and meanwhile the next ones are drawn; ffmpeg packs them on all threads.
+## Drawn frames straight into a film or into picture files. The graphics card hands each frame over when it is ready and meanwhile the next ones are drawn; ffmpeg packs them, on the card when it can (card.gd).
 ## Waiting for every single frame and packing it here took five times as long.   License: AGPL-3.0-or-later (godot_clay).
 ##   var film := Reel.new(); var bad := film.open("C:/out/a.mp4", port.size, 24.0)     "" or why not (ffmpeg is not there)
 ##   await film.add(port)                                                              the frame that is drawn next, in this order
 ##   bad = await film.done()                                                           waits for the last frame and for ffmpeg
-const FILM: Array[String] = ["-c:v", "libx264", "-crf", "16", "-preset", "slow", "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
+const Card := preload("res://addons/godot_clay/cli/card.gd")
 const PNG: Array[String] = ["-fps_mode", "passthrough", "-c:v", "png", "-compression_level", "1", "-pred", "sub", "-pix_fmt", "rgb24", "-start_number", "0"]          # path: "C:/out/%05d.png"
 const AHEAD := 16          # this many frames at most lie in memory (1920x1080: 8 MB each)
 var _pipe := {}
@@ -17,7 +17,8 @@ var _written := 0
 var _broken := false
 var _over := false
 
-func open(path: String, size: Vector2i, fps := 24.0, codec := FILM) -> String:
+func open(path: String, size: Vector2i, fps := 24.0, codec: Array[String] = []) -> String:
+	if codec.is_empty(): codec = Card.video()
 	var say := ["-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", "%dx%d" % [size.x, size.y], "-r", str(fps), "-i", "-"]; say.append_array(codec); say.append(path)
 	_pipe = OS.execute_with_pipe("ffmpeg", say); if _pipe.is_empty(): return "ffmpeg does not start: it has to be installed and in the PATH"
 	_writer.start(_write); return ""

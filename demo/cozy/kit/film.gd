@@ -98,13 +98,15 @@ func _put_up(size: Vector2i) -> void:
 	if look == "toon": Finish.dress(stage)
 ## Where an effect comes out at a frame, on whatever carries it: a hand, a car, a motion.
 func _emitter(id: String, f: int) -> Dictionary: var o: Dictionary = play.things[id]; var d := M4.decompose(Nodes.world(play.things, o, f, play.take, play.people())); return {"p": d[0], "q": d[1], "level": Travel.level(id, f, play.take) if Travel.shown(id, f, play.take, play.things) else 0.0}
+var _movers: Variant = null          # after the first picture only these are placed again
 func _set_frame(f: int) -> void:
 	var objects: Array = play.set_of.scene.objects
 	for id: String in actors:
 		var a: Dictionary = actors[id]; a.figure.visible = play.here(id, f); a.player.apply(f)
 		a.figure.transform = play.body(id, f); var held: Array = play.fists(id, f); Figure.RigModel.set_grip(a.figure, held[0], held[1])
 		var bones := Player.find_skeleton(a.figure); if bones != null: bones.force_update_all_bone_transforms()
-	var them := play.people(); Nodes.place(nodes, objects, f, play.take, them); Lights.place(lamps, objects, f, play.take, them)
+	var them := play.people(); Nodes.place(nodes, objects, f, play.take, them, [], _movers); if _movers == null: _movers = Nodes.moving(objects, play.take)
+	Lights.place(lamps, objects, f, play.take, them)
 	if smoke != null: smoke.set_frame(f)
 	if args.has("cam"): var c: Array = Array(str(args.cam).split(",")).map(func(s: String) -> float: return float(s)); var p := Vector3(c[0], c[1], c[2]); cam.transform = Transform3D(Basis.looking_at((Vector3(c[3], c[4], c[5]) - p).normalized(), Vector3.UP if absf((Vector3(c[3], c[4], c[5]) - p).normalized().y) < 0.99 else Vector3.FORWARD), p); cam.fov = rad_to_deg(Play.Lens.mm_to_fov(c[6] if c.size() > 6 else 28.0))
 	else: var c := play.camera(f); cam.transform = Transform3D(c.basis, c.pos); cam.fov = c.fov; _aside(c.shift, c.fov)

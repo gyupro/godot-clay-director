@@ -45,6 +45,7 @@
 #   CLAY_WRAP     a command put in front of every Godot launch that draws: "bash <folder>/tools/gpu_queue.sh" makes them wait in line, one at a time
 #   CLAY_LIMIT    seconds before a launch is killed (default 300; the tool: 8 hours)
 #   CLAY_SHOW=1   stills: leave the window on screen (default: off screen)
+#   CLAY_GPU    auto (default) | 0: what the graphics card and the processor can both do (packing a film) is done by the card when it can; 0: always by the processor
 #   CLAY_PICTURES png (default) | webp: pictures whose names are made here. Both keep every pixel; PNG is written fastest, WebP is up to a third smaller
 #   CLAY_STAY     seconds Godot stays open for the next command (default 600; 0: a new one for every command); see stay.sh
 #   COZYCLAY      a CozyClay install: the look's mannequin files (dist/models)      CLAY_ANIM_DIR   the motion clips (default: <project>/assets_src/anim)
@@ -91,6 +92,7 @@ stay_folder "$PROJECT"; PROJECT="$REPLY"
 [ -n "${COZYCLAY:-}" ] && export COZYCLAY
 [ -n "${CLAY_ANIM_DIR:-}" ] && export CLAY_ANIM_DIR
 [ -n "${CLAY_PICTURES:-}" ] && export CLAY_PICTURES
+[ -n "${CLAY_GPU:-}" ] && export CLAY_GPU
 G="${GODOT:-godot}"
 command -v "$G" > /dev/null 2>&1 || { echo "clay.sh: there is no Godot at '$G'. Write the path of your Godot 4 program into $PROJECT/.clay.env, in the line of GODOT (clay.env.example shows it)" >&2; exit 2; }
 DRIVER="${DRIVER:-${CLAY_DRIVER:-}}"
