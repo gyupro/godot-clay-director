@@ -70,7 +70,7 @@ bash demo/cozy/run.sh park film                 # 영상: out/cc/park/park.mp4
 
 다른 예시: `stepping_stones`, `truck`, `pillar_jump`, `town_stage`, `town_move`, `town_shoot`.
 
-**Rust 부분.** 제일 느린 동작 계산은 Rust로도 만들어 두었습니다. 결과는 완전히 같고 더 빠릅니다.
+**Rust 부분.** 제일 느린 계산(동작, 그리고 나무·덤불·바위의 울퉁불퉁한 찰흙 표면)은 Rust로도 만들어 두었습니다. 결과는 완전히 같고 더 빠릅니다.
 
 - **Windows:** 따로 할 일이 없습니다. 빌드한 파일이 저장소에 들어 있습니다.
 - **직접 빌드** (Linux, macOS, 또는 코드를 고쳤을 때): [Rust](https://rustup.rs/)를 깔고 `bash native/build.sh`를 돌립니다. Linux와 macOS는 아직 해 보지 않았습니다.

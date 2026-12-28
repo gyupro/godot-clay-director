@@ -70,7 +70,7 @@ bash demo/cozy/run.sh park film                 # out/cc/park/park.mp4
 
 The other films: `stepping_stones`, `truck`, `pillar_jump`, `town_stage`, `town_move`, `town_shoot`.
 
-**The Rust part.** The slowest movement calculations are also written in Rust: the same result to the last bit, only faster.
+**The Rust part.** The slowest calculations (movement, and the lumpy clay surface of trees, bushes and rocks) are also written in Rust: the same result to the last bit, only faster.
 
 - **Windows:** nothing to do. The built file is in the repository.
 - **Build it yourself** (Linux, macOS, or after a change): install [Rust](https://rustup.rs/) and run `bash native/build.sh`. Linux and macOS are not tried yet.

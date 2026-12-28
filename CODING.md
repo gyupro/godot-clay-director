@@ -99,7 +99,7 @@ Rules have numbers so that a review can name them. A rule that stands in the way
 
 | You changed | Run |
 |---|---|
-| Rust or its twin | `bash native/build.sh`, `bash tests/motion3/run.sh native`, `tests/test_opens.gd` |
+| Rust or its twin | `bash native/build.sh`, `bash tests/motion3/run.sh native`, `tests/test_swing.gd`, `tests/test_detail.gd`, `tests/test_opens.gd` |
 | Movement | `bash tests/motion3/run.sh <set>`, the sets are in `AGENTS.md` |
 | Sets, things, lights | `bash tests/stage/run.sh <set>` |
 | The kit of the examples | `check` and one `draw` of each film in `demo/cozy` |
