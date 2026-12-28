@@ -5,7 +5,7 @@ extends Node
 ##   draw    frames=0..95:12 | 3,20,41 (default 9 across the film)  size=640x360   look= light= floor= theme= (instead of the film's own)  cam=x,y,z,tx,ty,tz[,mm] a camera of your own  cols=3: out/cc/<film>/draw/f0012.png and all of them in draw.png;  into=res://out/cc/mine/ writes into another folder
 ##   sheet   the frames the film names in `ref` beside the pictures of the original: out/cc/<film>/sheet_<name>.png (ours in the original's grid) and both_<name>.png
 ##   words   what a motion spec may say (motion3/describe.gd): topic=essentials | skills | channels | goals | objects | anchors .. name=walkTo
-##   film    from=.. to=..: straight into out/cc/<film>/part_<from>.mp4 (run.sh calls it in parts and joins them)
+##   film    from=.. to=.. part=600: straight into out/cc/<film>/part_<from>.mp4, a new file every `part` frames; between two of them others may have the graphics card (run.sh joins them)
 const Play := preload("res://demo/cozy/kit/play.gd")
 const Figure := preload("res://demo/cozy/kit/cube_figure.gd")
 const Player := preload("res://addons/godot_clay/motion3/player.gd")
@@ -52,15 +52,16 @@ func _run() -> String:
 	match mode:
 		"draw": bad = await _draw(_frames(args.get("frames", "")))
 		"sheet": bad = await _sheets()
-		"film": bad = await _reel(int(args.get("from", 0)), mini(int(args.get("to", play.frames - 1)), play.frames - 1))
+		"film": bad = await _parts(int(args.get("from", 0)), mini(int(args.get("to", play.frames - 1)), play.frames - 1), maxi(1, int(args.get("part", play.frames))))
 		_: bad = "no mode called %s (check, draw, sheet, film)" % mode
 	print("%s: %.1f s, of them %.1f with the graphics card" % [mode, (Time.get_ticks_msec() - t0) / 1000.0, (Time.get_ticks_msec() - t1) / 1000.0]); _over(); StageSet.remove(stage); port.free(); return bad
-## Everything that needs no graphics card is done: run.sh stands in line for it now and says when it is our turn.
+## Everything that needs no graphics card is done: run.sh stands in line for it now and says when it is our turn. The turns of one job are counted: <turn>.0.ask, <turn>.0.go, <turn>.0.over, <turn>.1.ask ..
+var _turns := 0
 func _turn() -> void:
 	if not args.has("turn"): return
-	FileAccess.open(args.turn + ".ask", FileAccess.WRITE).close()
-	while not FileAccess.file_exists(args.turn + ".go"): await get_tree().create_timer(0.05).timeout
-func _over() -> void: if args.has("turn"): FileAccess.open(args.turn + ".over", FileAccess.WRITE).close()
+	FileAccess.open("%s.%d.ask" % [args.turn, _turns], FileAccess.WRITE).close()
+	while not FileAccess.file_exists("%s.%d.go" % [args.turn, _turns]): await get_tree().create_timer(0.05).timeout
+func _over() -> void: if args.has("turn"): FileAccess.open("%s.%d.over" % [args.turn, _turns], FileAccess.WRITE).close(); _turns += 1
 func _size(other: String) -> Vector2i: var s: PackedStringArray = str(args.get("size", other)).split("x"); return Vector2i(int(s[0]), int(s[1]))
 func _frames(text: String) -> Array:
 	var n := play.frames
@@ -131,6 +132,12 @@ func _draw(list: Array) -> String:
 	for f: int in list: var img: Image = await _picture(f); files.save(img.duplicate(), _named("draw/f%04d" % f)); _number(img, f); all.append(img)
 	var bad := await files.done(); if bad != "": return bad
 	var cols := int(args.get("cols", clampi(ceili(sqrt(all.size())), 1, 5))); _write(_tiles(all, cols, mini(all[0].get_width(), 1920 / cols)), "draw"); print("%d pictures in %s, together in %sdraw.%s" % [all.size(), out + "draw", out, Pictures.ending()]); return ""
+## A long film in parts: prepared once, and the graphics card is given back and asked for again between two parts.
+func _parts(a: int, b: int, part: int) -> String:
+	for f in range(a, b + 1, part):
+		if f > a: _over(); await _turn()
+		var bad := await _reel(f, mini(f + part - 1, b)); if bad != "": return bad
+	return ""
 func _reel(a: int, b: int) -> String:
 	var film := Reel.new(); var bad := film.open(ProjectSettings.globalize_path(out + "part_%05d.mp4" % a), port.size, play.fps); if bad != "": return bad
 	await _picture(a)          # the first one waits until everything is on the card
