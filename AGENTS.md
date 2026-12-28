@@ -197,6 +197,7 @@ Changing `addons/godot_clay/motion3/`: `bash tests/motion3/run.sh <set>` compare
 (`joints hands pose channels compile qa fix spec pipeline repair rigs take figure player moves posing own tools kept texts source samples views pose_ops physics native`; `own` is what CozyClay has not; `fix:2/6` runs one of six parts, `refs` writes the Node side first, without Godot).
 The slowest calculations exist a second time in Rust (`native/clay_rs`, `bash native/build.sh`; docs/reference.md "The compiled part"): the scripts work without it (`CLAY_NATIVE=0`
 switches it off), so change both or neither, and `bash tests/motion3/run.sh native` holds them together to the last bit.
+Hair and cloth that swing: `swing/swing.gd` with `native/clay_rs/src/swing.rs`, held together by `tests/test_swing.gd`; docs/reference.md "Hair and cloth that swing".
 `tests/run_all.sh` runs the short ones (`joints hands pose channels take`); after a change to playback, sizes or rigs also run `rigs player moves`.
 A function kept in an object must not capture that object (`sk.cache.f = func(): sk…`): it is never freed.
 Never raise a tolerance to make it pass. A take that needs slack must be on the test's `EXPECTED` list with its measured distance.

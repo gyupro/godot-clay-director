@@ -94,7 +94,7 @@ static func _schema(topic: String, own: bool, fix_keys := Fix.FIX_KEYS) -> Dicti
 			for f: String in Fields.CHECK_FIELDS: props[f] = _list(_object(Fields.CHECK_ENTRY_FIELDS[f], Types.CHECK_ENTRY_TYPES, "checks." + f, Types.CHECK_REQUIRED[f], own)) if Fields.CHECK_ENTRY_FIELDS.has(f) else Types.CHECKS_TYPES[f]
 			return {"type": "object", "properties": props, "additionalProperties": false}
 		"goals": return _list(_one_of(_object(Fields.GOAL_FIELDS, Types.GOAL_TYPES, "goals", ["name", "at"], own), ["near", "above", "moved", "still", "speed"]))
-		"probes": return _list(_one_of(_object(Fields.PCOAT_FIELDS, Types.PCOAT_TYPES, "probes", ["name"], own), ["distance", "position"]), {"maxItems": 16})
+		"probes": return _list(_one_of(_object(Fields.PROBE_FIELDS, Types.PROBE_TYPES, "probes", ["name"], own), ["distance", "position"]), {"maxItems": 16})
 		"channels":
 			var chs := {}; for ch: String in Array(Vocab.VEC_CHANNELS) + Array(Vocab.NUM_CHANNELS) + Array(Vocab.MAP_CHANNELS): if not ch in Vocab.SKILL_CHANNELS: chs[ch] = _channel(ch, own)
 			return {"type": "object", "description": "key.set: channel -> value", "properties": chs,

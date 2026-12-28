@@ -553,6 +553,22 @@ player.apply(48)                                           # 48프레임의 자�
 - 자기 뼈대를 가진 모델은 `Player.import_character(node, "이름")` 으로 들여옵니다. Mixamo, Unreal 5, VRM, Unity 휴머노이드, Rigify, CC4, Daz Genesis 8·9의 뼈 이름을 알아보고, 크기와 비율을 재서 그 몸에 맞게 계산합니다. 돌려받은 `model` 을 스펙의 `model` 에 씁니다. 몰라보는 이름은 `{"humanoid": {"Hips": "내_골반", ...}}` 로 알려 줍니다.
 - 장면 하나로 쓰려면 `motion3/motion_stage.tscn` 에 `spec_file` 만 넣으면 됩니다 (`demo/motion3_demo.tscn`).
 
+### Hair and cloth that swing
+
+`addons/godot_clay/swing/swing.gd` adds locks (`add_chain`) and cloth (`add_sheet`) to a skeleton as extra bones. The whole take is worked out at once, then shown by frame number.
+They keep off the body, off the floor and off the sheets they lie on; `wind` blows on them.
+
+```gdscript
+var sw := preload("res://addons/godot_clay/swing/swing.gd").new(skeleton)
+var bones := sw.add_chain("lock", points, "Head")     # points from the root to the tip, in the pose with the arms down; skin your mesh to these bones
+sw.wind = Vector3(1.0, 0.0, 0.4)                      # metres a second
+sw.bake(poses)                                        # one [local turns of all joints, place of the hips] a frame
+sw.show(12.0)
+```
+
+The skeleton needs Mixamo's joint names (Hips, Spine, Head, LeftArm ..) without a prefix. The body is a set of rounded cones made for a figure of about 1.75 m: `shape()` changes one.
+`tests/test_swing.gd` is a small working example.
+
 ### The compiled part (optional, 3 to 8 times faster)
 
 The calculations that take most of the time (posing the body, the search for the elbow, closing fingers, how near the body comes to itself and to things,

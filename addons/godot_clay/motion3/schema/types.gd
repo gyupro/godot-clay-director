@@ -190,7 +190,7 @@ const GOAL_TYPES := {
 	"before": {"type": "string", "description": "a goal's name: at ends before the first frame that goal holds"},
 }
 
-const PCOAT_TYPES := {
+const PROBE_TYPES := {
 	"name": {"type": "string", "description": "the key of the answer"},
 	"distance": {"type": "array", "prefixItems": [{"$ref": "#/$defs/ref"}, {"$ref": "#/$defs/ref"}], "minItems": 2, "maxItems": 2, "description": "min/max/mean/first/last m"},
 	"position": {"$ref": "#/$defs/ref", "description": "world points"},

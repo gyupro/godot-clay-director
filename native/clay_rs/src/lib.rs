@@ -1,5 +1,5 @@
-//! The slowest calculations of godot_clay's movement engine. The scripts under addons/godot_clay/motion3 say the same in GDScript and run where this library is
-//! missing: whoever changes one changes the other, and tests/motion3/test_native.gd holds them together to the last bit.
+//! The slowest calculations of godot_clay's movement engine. The scripts under addons/godot_clay/motion3 and swing/swing.gd say the same in GDScript and run where this library is
+//! missing: whoever changes one changes the other, and tests/motion3/test_native.gd and tests/test_swing.gd hold them together to the last bit.
 //! License: AGPL-3.0-or-later (godot_clay); parts after CozyClay 3.3.10 native/pose-rs (AGPL-3.0-or-later).
 use godot::prelude::*;
 
@@ -8,7 +8,9 @@ mod close;
 mod curves;
 mod limb;
 mod num;
+mod picture;
 mod pose;
+mod swing;
 mod touch;
 
 struct ClayRs;
@@ -24,7 +26,7 @@ struct ClayNative {}
 #[godot_api]
 impl ClayNative {
 	#[func]
-	fn version(&self) -> i64 { 1 }
+	fn version(&self) -> i64 { 2 }
 
 	/// num.rs on one pair of numbers, for the test: [hyp, at2, sn, cs, tn, ex, pw]
 	#[func]

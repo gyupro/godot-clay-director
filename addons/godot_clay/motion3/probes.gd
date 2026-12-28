@@ -10,7 +10,7 @@ const Fields := preload("res://addons/godot_clay/motion3/schema/fields.gd")
 const Refs := preload("res://addons/godot_clay/motion3/refs.gd")
 const Bones := preload("res://addons/godot_clay/motion3/bones.gd")
 const Lenient := preload("res://addons/godot_clay/motion3/lenient.gd")
-const MAX_PCOATS := 16
+const MAX_PROBES := 16
 const MAX_ROWS := 16
 const MAX_ERRORS := 12
 const SHAPE := "{ name, distance: [refA, refB] | position: ref, frames: [f0, f1], every }"
@@ -24,7 +24,7 @@ static func _exact(sk: Object, ref: String) -> String:
 static func _check(m: Motion, p: Variant, i: int, ctx: Dictionary, err: Callable, names: Dictionary) -> Variant:
 	var at := "probes[%d]" % i; var last := m.frame_count - 1
 	if not p is Dictionary: err.call("%s must be %s" % [at, SHAPE]); return null
-	for k: String in p: if not k in Fields.PCOAT_FIELDS: err.call("%s has unknown field \"%s\"%s; a probe is %s" % [at, k, Vocab.did_you_mean(k, Fields.PCOAT_FIELDS), SHAPE])
+	for k: String in p: if not k in Fields.PROBE_FIELDS: err.call("%s has unknown field \"%s\"%s; a probe is %s" % [at, k, Vocab.did_you_mean(k, Fields.PROBE_FIELDS), SHAPE])
 	var name: Variant = p.name if p.get("name") != null else at
 	if not name is String or name == "": err.call("%s.name must be a non-empty string, got %s" % [at, JS.got(p, "name")])
 	elif names.has(name): err.call("%s.name \"%s\" is already used by %s; probe names must differ" % [at, name, names[name]])
@@ -64,7 +64,7 @@ static func run_probes(m: Motion, probes: Variant, spec: Dictionary, notes := []
 	var errors := []; var err := func(text: String) -> void: if errors.size() < MAX_ERRORS: errors.append(text)
 	var list := []; var names := {}; var out := {}
 	if not probes is Array: err.call("probes must be an array of %s" % SHAPE)
-	elif probes.size() > MAX_PCOATS: err.call("probes has %d entries; at most %d per compile" % [probes.size(), MAX_PCOATS])
+	elif probes.size() > MAX_PROBES: err.call("probes has %d entries; at most %d per compile" % [probes.size(), MAX_PROBES])
 	else: for i in probes.size(): var p: Variant = _check(m, probes[i], i, {"spec": spec, "notes": notes}, err, names); if p != null: list.append(p)
 	if errors.size(): return {"error": "MOTION_SPEC_INVALID: " + "\n".join(PackedStringArray(errors)) + ("\n(more problems not listed)" if errors.size() >= MAX_ERRORS else "")}
 	for p: Dictionary in list: out[p.name] = _distance(m, p) if p.kind == "distance" else _position(m, p)

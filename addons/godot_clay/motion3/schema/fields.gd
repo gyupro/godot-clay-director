@@ -26,5 +26,5 @@ const CHECK_ENTRY_FIELDS := {
 	"contacts": ["name", "point", "target", "tol", "when"], "orient": ["name", "from", "to", "along", "minCos", "when"], "below": ["name", "joint", "ref", "min", "when"],
 	"clearance": ["name", "part", "object", "min", "frames"], "appear": ["name", "channel", "joint", "anchor", "tol"], "supports": ["object", "part", "tol"], "allow": ["part", "object", "depth"]}
 const GOAL_FIELDS := ["name", "near", "above", "moved", "still", "speed", "tol", "by", "at", "mode", "after", "before"]
-const PCOAT_FIELDS := ["name", "distance", "position", "frames", "every"]
+const PROBE_FIELDS := ["name", "distance", "position", "frames", "every"]
 const REF_KINDS := ["joint", "bone", "prop", "anchor", "landmark", "object", "person"]

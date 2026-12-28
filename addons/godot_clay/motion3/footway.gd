@@ -9,6 +9,7 @@ const FLAT := 0.30           # of a beat from the heel's touch until the foot li
 const LANDS := 10.0          # deg: the knee as the foot comes down
 const BENT := 20.0           # ... and at most, where the other heel can come up far enough for it
 const EARLY := 0.6           # frames before that the hips are at their lowest
+const SINKS := 2.9           # m/s2 at the rig's height: quicker the hips do not begin to come down, or whoever walks drops onto every step
 const EVENLY := 0.9          # how evenly a foot in the air gains and loses its speed: 0 most of it at the ends
 const ASIDE := 1.1           # deg a m/s2: so far the trunk stays behind as somebody pushes off to the side, or stops there
 
@@ -140,7 +141,7 @@ func _height() -> void:
 		for z: Array in lands: v = minf(v, z[1] + curl * ((j - z[0] + EARLY) ** 2 - EARLY ** 2))
 		for q in range(maxi(0, j - 14), mini(n, j + 15)): v = minf(v, top[q] + curl * (q - j) * (q - j))
 		under.append(v)
-	y = F.soft(under, 1.0)
+	y = F.soft(_sinking(under), 1.0)
 	for i in 6:
 		var over := PackedFloat64Array(); var most := 0.0
 		for j in n: over.append(maxf(0.0, y[j] - top[j])); most = maxf(most, over[j])
@@ -157,6 +158,16 @@ func _height() -> void:
 		var P := PackedVector3Array(); for j in n: P.append(hip(j, k, y[j]))
 		J[k] = P
 
+## The highest way under the one given that nowhere bends down more than SINKS.
+func _sinking(top: PackedFloat64Array) -> PackedFloat64Array:
+	var c := 0.5 * SINKS * maxf(1.0, _curl() / F.CURL) / 576.0; var hull := PackedInt32Array(); var g := func(j: int) -> float: return top[j] + c * j * j
+	for j in top.size():
+		while hull.size() > 1 and (g.call(hull[-1]) - g.call(hull[-2])) * (j - hull[-2]) >= (g.call(j) - g.call(hull[-2])) * (hull[-1] - hull[-2]): hull.resize(hull.size() - 1)
+		hull.append(j)
+	var out := top.duplicate()
+	for i in hull.size() - 1:
+		var a := hull[i]; var b := hull[i + 1]; for j in range(a + 1, b): out[j] = lerpf(g.call(a), g.call(b), float(j - a) / (b - a)) - c * j * j
+	return out
 func knee_at(k: String, j: int, a: Vector3, yy: float) -> Vector3:
 	var h: Vector3 = J[k][j]; var d := a - h; var D := minf(d.length(), (l1 + l2) * 0.99999); var x := d.normalized(); var g := F.fwd(yaw[j] + osc[j]) + F.fwd(yy); var p := Vector3(g.x, 0.0, g.y); p = (p - x * p.dot(x)).normalized(); var l := (l1 * l1 - l2 * l2 + D * D) / (2.0 * D); return h + x * l + p * sqrt(maxf(0.0, l1 * l1 - l * l))
 
