@@ -32,6 +32,13 @@
 - [ ] Town square: the blue car at the right edge, the lines round the figures as strong as the original's
 - [ ] CozyClay's other films: night chase, wheelbarrow, subway, maze court
 
+**Live editing**
+
+- [ ] A window that stays open and shows every change to the scene at once
+- [ ] Click a thing or a person to select it, drag it to move, turn or resize it; the scene file is saved by itself, with undo
+- [ ] Select, then chat: click a thing, write "make it bigger" or "put it beside the door", and the AI changes that one while you watch
+- [ ] Mark what looks wrong: circle a spot and leave a note; the AI gets the part, the joint, the frame and the angle
+
 **Use**
 
 - [ ] An MCP server
@@ -69,6 +76,13 @@
 - [ ] 트럭: 운전석을 조금 더 어둡게, 운전사 몸 모양과 가는 담배 연기를 원본에 더 가깝게
 - [ ] 징검돌: 바위, 이끼, 덤불 모양을 원본에 더 가깝게, 안을 때 아이 몸에 파묻히는 손
 - [ ] CozyClay의 나머지 영상: 마을 광장, 밤 추격, 손수레, 지하철, 미로
+
+**실시간 편집**
+
+- [ ] 켜 두면 장면이 바뀔 때마다 바로 보여 주는 창
+- [ ] 물건이나 사람을 클릭해서 선택하고, 마우스로 끌어 옮기기, 돌리기, 크기 바꾸기. 장면 파일에 저절로 저장되고 되돌리기도 됨
+- [ ] 선택한 뒤 채팅으로 고치기: 물건을 클릭하고 "더 크게", "문 옆으로"라고 쓰면 AI가 그것만 바로 바꿔 줌
+- [ ] 이상한 곳 표시하기: 동그라미를 치고 메모를 남기면 어느 부분, 어느 관절, 몇 번째 프레임, 어느 각도인지 AI에게 전해짐
 
 **쓰기**
 
