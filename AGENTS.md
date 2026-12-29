@@ -3,6 +3,8 @@
 godot_clay turns text into deterministic frames in Godot 4: JSON or a short GDScript in, numbers and pictures out.
 Every value is a pure function of the frame number, so a single still equals that frame of a full render.
 
+**Never start and quit Godot for each drawing.** `clay.sh` keeps one open by itself; a script of your own does not, unless you draw it as section 1 says ("A script of your own").
+
 **Pick the path first.** Each is written in its own way:
 
 | What is asked for | Path |
@@ -10,6 +12,7 @@ Every value is a pure function of the frame number, so a single still equals tha
 | A figure without a face among boxes, and a camera that moves | sections 3 to 5: **one JSON file** (cue sheet + props + camera blocks) |
 | Hands that take and hold things, feet that must stay planted, a move that is judged | section 9: a motion spec (JSON), `clay.sh motion` |
 | A skeleton for a mesh, weights, IK, layers, another character's file | section 7: `clay.sh rig` |
+| A new scene or a short film written in one go, seen after every change | the tools of `demo/cozy/kit/mcp.py` (section 11): **the fastest way** |
 | Things, lamps, words, cut-outs, sculpts; a CozyClay scene file | section 10: commands (JSON), `clay.sh stage` |
 | Shot list, cut list (OTIO), USD camera, prompts for a video AI | docs/reference.md "샷과 내보내기": GDScript calls, no command |
 
@@ -23,8 +26,21 @@ Look up exact keys there: camera blocks "카메라 블록 레퍼런스", cues "�
   Copy `clay.env.example`. Checked with the Godot 4.8 console exe and `d3d12` on Windows.
 - `CLAY_WRAP="bash <this folder>/tools/gpu_queue.sh"` makes all that draws wait in line, one program at a time, also when several agents work at once.
   `bash tools/gpu_queue.sh --list` shows who draws and who waits.
-- **Godot stays open between commands** (`addons/godot_clay/bin/stay.sh`): the first one reads the scripts, the next ones begin at once. Nothing to do for it: changed films and data are read anew,
+- **Godot stays open between commands** (`addons/godot_clay/bin/stay.sh`): the first one reads the scripts, the next ones begin at once. With `clay.sh` there is nothing to do for it: changed films and data are read anew,
   a changed engine file starts a new one. `CLAY_STAY=0` turns it off, `bash addons/godot_clay/bin/stay.sh end` closes it. What a script keeps in a `static var` has to begin anew for the next job: `tests/test_stay.gd` checks that.
+- **A script of your own** (a set, a thing, a test picture): never `"$GODOT" --path .. scene.tscn` with a `quit()` at the end, that starts Godot anew for every correction. Hand it to the one that stays open, from the first drawing on:
+  ```gdscript
+  # out/<name>/job.gd: small, never changed again. A changed job.gd itself is NOT read anew; what goes through Live.path is
+  extends Node
+  const Live := preload("res://addons/godot_clay/cli/live.gd")
+  func run(given: PackedStringArray) -> int:
+  	var film: Node = load(Live.path("res://out/<name>/film.gd")).new(); add_child(film)
+  	await film.draw(given); return 0          # draw() saves the pictures; no quit()
+  ```
+  ```bash
+  . ./.clay.env; $CLAY_WRAP bash addons/godot_clay/bin/stay.sh "$GODOT" "$PWD" 120 pictures-d3d12 1700,955 res://out/<name>/job.gd      # Git Bash: "$(pwd -W)" for "$PWD"
+  ```
+  The film names its other scripts in full (`res://..`), or they are not read anew. Work inside this project (`out/`, `shots/`): a new Godot project beside it has none of this.
 - `CLAY_PICTURES=webp` writes the pictures as lossless WebP (up to a third smaller, slower to save); default `png`. Reports and messages say the real file names.
 - `bash tools/fetch_anims.sh` downloads the CC0 clip libraries into `assets_src/anim/`.
   Without them `do` and `gait` are skipped with a warning; walk, sit, reach and look still work.
@@ -109,6 +125,7 @@ The clip short names are in `addons/godot_clay/motion/clips.json` → `aliases`.
 
 ## 6. Rules
 
+- **Godot stays open while you work.** No start and quit per drawing, also not for a script of your own (section 1). Before the second drawing ask: did the first one end Godot? Then change that first.
 - **One Godot that draws at a time.** Two at once can run a small graphics card out of memory. Never run two `stills` in parallel, or let `CLAY_WRAP` put them in line (section 1).
 - **On Windows use the D3D12 renderer** (`CLAY_DRIVER=d3d12`): the only one checked. Elsewhere leave it unset.
 - **Don't touch the addon or the demos** for a shot. Shots go in `shots/` (or the host project), renders go in `out/` (gitignored).
@@ -116,7 +133,7 @@ The clip short names are in `addons/godot_clay/motion/clips.json` → `aliases`.
   the downloaded clips there is none; without them many checks fail or are skipped from the start.
 - **Licence:** the addon is AGPL-3.0 (CozyClay port). Clips are CC0 (see `THIRD_PARTY.md`).
   Do not add Mixamo downloads or non-commercial (CC BY-NC) assets.
-- **No MCP server exists.** `clay.sh` is the interface.
+- **One MCP server**, for scenes: `demo/cozy/kit/mcp.py` (section 11). For all else `clay.sh` is the interface.
 
 ## 7. Rigging, posing, layers (`addons/godot_clay/rig/`)
 
@@ -222,3 +239,13 @@ without the editor. docs/reference.md "무대" is the reference.
 Rules: y 0 is the floor and a thing's `y` is its underside; angles in degrees; at most 16 lamps are drawn and 4 of them cast a shadow, the report names the others.
 A scene of 3.3.10 is lit by `stage/build/stage_set.gd`, our own shots by `look/clay_look.gd apply_stage` (the looks of 3.2.2): do not mix them under one root.
 Every value is a function of the frame alone; never keep state between frames.
+
+## 11. Scenes in one go: the MCP tools (`demo/cozy/kit/mcp.py`)
+
+`claude mcp add godot-clay -- python <this folder>/demo/cozy/kit/mcp.py` (`--film NAME`, `--warm`: opens Godot at once and not with the first picture). Python 3.9 or later, nothing to install.
+`clay_write` and `clay_edit` save, check, draw and answer with the picture, in about a second once Godot is open. Then there is no `run.sh check`, `draw` and opening of a PNG.
+
+- The words of a scene are in the description of `clay_write` (`demo/cozy/kit/guide.txt`): do not read the kit's README first. `clay_words` gives the rest when a scene needs it.
+- What is written is `demo/cozy/<film>/film.gd`, a normal film: `bash demo/cozy/run.sh <film> film` makes the video. A film written by hand is not overwritten.
+- `mottle` and `grain` of `mat()` lay stains and grain on a surface (`box`, `ball`, straight `cyl`).
+- Changed `guide.txt`, `sketch.gd` or `mcp*.py`: `python tests/test_mcp.py`.

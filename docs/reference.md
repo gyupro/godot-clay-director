@@ -157,6 +157,7 @@ bash addons/godot_clay/bin/clay.sh tool --scene res://demo/demo.tscn --camera de
 - 환경 변수: `GODOT` (Godot 실행 파일, Windows는 `*_console.exe`), `CLAY_DRIVER`, `CLAY_WRAP` (그리는 Godot 앞에 붙일 명령. `bash <이 폴더>/tools/gpu_queue.sh` 를 적으면 그래픽 카드를 쓰는 프로그램이 줄을 서서 하나씩 돕니다), `CLAY_LIMIT` (제한 시간 초, 기본 300), `CLAY_SHOW=1` (스틸 창을 화면에 보이기).
 - 스크립트 오류로 Godot이 안 끝나면 `CLAY_LIMIT` 초 뒤에 강제로 끝냅니다.
 - Godot은 켜진 채로 다음 명령을 기다립니다 (`addons/godot_clay/bin/stay.sh`). `CLAY_STAY` 초(기본 600) 동안 일이 없으면 꺼지고, `CLAY_STAY=0` 이면 명령마다 새로 켭니다. `bash addons/godot_clay/bin/stay.sh end` 는 바로 끕니다. 장면이 `OS.get_cmdline_user_args()` 를 직접 읽으면 그 장면만 새로 켠 Godot에서 돕니다 (`ClayStage.user_args(self)` 를 쓰면 켜 둔 것에서 돕니다).
+- **그릴 때마다 Godot을 껐다 켜지 않습니다.** `clay.sh` 는 저절로 켜 둔 것을 쓰지만, 직접 짠 스크립트를 `"$GODOT" --path ..` 로 돌리고 `quit()` 하면 고칠 때마다 새로 켜집니다. 직접 짠 것도 첫 그림부터 `stay.sh` 에 맡깁니다. 방법은 `AGENTS.md` 1절 "A script of your own" 에 있습니다. 고친 파일은 `Live.path` 를 거쳐 불러야 새로 읽습니다.
 - `CLAY_PICTURES=webp` 면 이름을 엔진이 짓는 그림(`stills`, `draw` 등)이 무손실 WebP로 나옵니다. 기본은 `png` 이고 저장이 더 빠릅니다. `stage --out` 은 적은 확장자를 따릅니다.
 
 리포트 한 프레임의 모양:

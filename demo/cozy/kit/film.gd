@@ -3,6 +3,7 @@ extends Node
 ## License: AGPL-3.0-or-later (godot_clay).
 ##   check   no window: the set, the motions (compiled when they changed; again=1, only=<who>), what the checks say, the cameras; motions are kept in out/cc/<film>/takes
 ##   draw    frames=0..95:12 | 3,20,41 (default 9 across the film)  size=640x360   look= light= floor= theme= (instead of the film's own)  cam=x,y,z,tx,ty,tz[,mm] a camera of your own  cols=3: out/cc/<film>/draw/f0012.png and all of them in draw.png;  into=res://out/cc/mine/ writes into another folder
+##           one=C:/any/sheet.jpg: that one file and no others;  tell=1: says what check says as well
 ##   sheet   the frames the film names in `ref` beside the pictures of the original: out/cc/<film>/sheet_<name>.png (ours in the original's grid) and both_<name>.png
 ##   words   what a motion spec may say (motion3/describe.gd): topic=essentials | skills | channels | goals | objects | anchors .. name=walkTo
 ##   film    from=.. to=.. part=600: straight into out/cc/<film>/part_<from>.mp4, a new file every `part` frames; between two of them others may have the graphics card (run.sh joins them)
@@ -130,6 +131,9 @@ func _named(name: String) -> String:
 	return p + "." + Pictures.ending()
 func _write(img: Image, name: String) -> void: var p := _named(name); if Pictures.write(img, p) != OK: printerr("cannot write ", p)
 func _draw(list: Array) -> String:
+	if args.has("one"):          # only the pictures side by side, as a JPEG: what mcp.py hands to an agent
+		var some := []; for f: int in list: var img: Image = await _picture(f); _number(img, f); some.append(img)
+		var n := int(args.get("cols", 1 if some.size() == 1 else 2 if some.size() in [2, 4] else 3)); return "" if _tiles(some, n, mini(some[0].get_width(), 1920 / n)).save_jpg(args.one, 0.86) == OK else "cannot write " + args.one
 	var to := ProjectSettings.globalize_path(out + "draw"); DirAccess.make_dir_recursive_absolute(to); var all := []; var files := Pictures.new()
 	for f: int in list: var img: Image = await _picture(f); files.save(img.duplicate(), _named("draw/f%04d" % f)); _number(img, f); all.append(img)
 	var bad := await files.done(); if bad != "": return bad

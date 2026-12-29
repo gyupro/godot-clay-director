@@ -14,7 +14,7 @@
 // The text is the same for every preset, only uniforms differ. clay_look.gd makes the variants by putting defines on
 // the marked line: CLAY_DOUBLE_SIDED, CLAY_GLASS (reads the screen behind), CLAY_UNSHADED (flat part colours), and for things of a stage (stage/build)
 // CLAY_FADED (see-through as a whole), CLAY_CUTOUT (a picture's own see-through parts cut away, its edge soft), CLAY_MASK (the same with a hard edge, a solid
-// surface like any other), CLAY_SOLID_GLASS (glass that counts as a solid thing in the soft dark), CLAY_PULLED (its faces win over others in the same plane), CLAY_FILE (what a model file's own material holds), CLAY_BANDS (the "toon" finish of stage/build/finish.gd).
+// surface like any other), CLAY_SOLID_GLASS (glass that counts as a solid thing in the soft dark), CLAY_PULLED (its faces win over others in the same plane), CLAY_FILE (what a model file's own material holds), CLAY_MOTTLE (stains and grain), CLAY_BANDS (the "toon" finish of stage/build/finish.gd).
 shader_type spatial;
 // CLAY_VARIANT
 #ifdef CLAY_UNSHADED
@@ -66,6 +66,13 @@ uniform float normal_depth = 0.0;       // 0: no map
 uniform vec3 uv_scale = vec3(1.0);
 uniform vec3 uv_shift = vec3(0.0);
 uniform float own_alpha = 1.0;
+#endif
+#ifdef CLAY_MOTTLE
+// stains of a second colour and a fine grain, laid through the body in metres of its own frame: ours, not one of CozyClay's presets
+uniform vec3 mottle_color : source_color = vec3(0.5);
+uniform vec3 mottle = vec3(0.0);        // how much of it, how large a stain is (m), how strong the grain
+uniform vec3 mottle_from = vec3(0.0);   // no two things alike
+varying vec3 v_mottle;
 #endif
 uniform vec3 base_color : source_color = vec3(0.76, 0.78, 0.78);
 uniform float roughness : hint_range(0.0, 1.0) = 0.82;
@@ -126,6 +133,9 @@ void vertex() {
 		POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	}
 #endif
+#ifdef CLAY_MOTTLE
+	v_mottle = VERTEX * vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz)) + mottle_from;
+#endif
 	if (has_pattern) {
 		// look_grain: 0 the part's own y, 1 its longest side, 2 its most upright side (a slab's thickness never
 		// counts). A downward axis is flipped so a thatch course's lower edge stays at the bottom.
@@ -162,6 +172,23 @@ void vertex() {
 		v_look_normal = n;
 	}
 }
+
+#ifdef CLAY_MOTTLE
+float mottle_hash(ivec3 p) {
+	uvec3 q = uvec3(p) * uvec3(1597334673u, 3812015801u, 2798796415u);
+	uint h = (q.x ^ q.y ^ q.z) * 1597334673u;
+	return float(h >> 8u) / 16777215.0;
+}
+float mottle_noise(vec3 p) {
+	ivec3 i = ivec3(floor(p));
+	vec3 t = fract(p);
+	t = t * t * (3.0 - 2.0 * t);
+	vec4 a = vec4(mottle_hash(i), mottle_hash(i + ivec3(1, 0, 0)), mottle_hash(i + ivec3(0, 1, 0)), mottle_hash(i + ivec3(1, 1, 0)));
+	vec4 b = vec4(mottle_hash(i + ivec3(0, 0, 1)), mottle_hash(i + ivec3(1, 0, 1)), mottle_hash(i + ivec3(0, 1, 1)), mottle_hash(i + ivec3(1, 1, 1)));
+	a = mix(a, b, t.z);
+	return mix(mix(a.x, a.y, t.x), mix(a.z, a.w, t.x), t.y);
+}
+#endif
 
 vec4 look_triplanar(vec3 q, vec3 w) {
 	return texture(look_map, q.zy) * w.x + texture(look_map, q.xz) * w.y + texture(look_map, q.xy) * w.z;
@@ -297,6 +324,14 @@ void fragment() {
 		albedo *= picture.rgb;
 		see *= picture.a;
 	}
+#ifdef CLAY_MOTTLE
+	vec3 stain = v_mottle / max(mottle.y, 0.01);
+	float much = mottle_noise(stain) * 0.55 + mottle_noise(stain * 2.3 + 7.1) * 0.3 + mottle_noise(stain * 5.1 + 3.7) * 0.15;
+	albedo = mix(albedo, mottle_color, mottle.x * smoothstep(0.36, 0.66, much));
+	// the grain fades before it is finer than a pixel, or it would flicker
+	float fine = 1.0 - smoothstep(0.3, 1.0, length(fwidth(v_mottle)) * 90.0);
+	albedo *= 1.0 + mottle.z * fine * (mottle_noise(v_mottle * 90.0) - 0.5);
+#endif
 	float rough = roughness;
 	vec3 n = normalize(NORMAL);
 #ifdef CLAY_BANDS

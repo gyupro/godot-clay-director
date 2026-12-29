@@ -31,12 +31,20 @@ static func _mesh(mesh: Mesh, at: Transform3D, m: ShaderMaterial, shadow := true
 	var n := MeshInstance3D.new(); n.name = "Mesh"; n.mesh = mesh; n.transform = at; n.material_override = m
 	if not shadow or m.get_meta("clay_transmission", false): n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return n
+## A record's `mottle` {color, much 0..1, size (m), grain 0..1}, stains laid over its colour, as numbers of the shader. Not one of CozyClay's words: a kit writes it.
+static func _mottle(o: Dictionary) -> Dictionary:
+	var v: Variant = o.get("mottle"); if not v is Dictionary: return {}
+	var seed_of := RandomNumberGenerator.new(); seed_of.seed = str(o.id).hash()
+	return {"mottle_color": Color.html(str(v.get("color", o.color))), "mottle": Vector3(v.get("much", 1.0), v.get("size", 0.4), v.get("grain", 0.0)),
+		"mottle_from": Vector3(seed_of.randf(), seed_of.randf(), seed_of.randf()) * 40.0}
 ## What a record draws in its own frame, or null. rank, sides: by how many steps it wins over things that share a plane with it, and with which faces (coplanar.gd). The original pulls the
 ## whole thing, but not in the picture its soft dark is worked out from; here there is one picture for both, so the faces that share no plane stay where they are.
 static func content(o: Dictionary, assets := {}, flat := "", rank := 0, sides := []) -> Node3D:
 	var kind: String = o.renderer
 	if kind in Shapes.KINDS:
-		var m := ClayLook.auto_flat_material(flat) if flat != "" else ClayLook.look_material(SculptNode.pulled(rank, {"material": o.get("material"), "finish": o.get("finish"), "color": o.color, "size": Shapes.extent(kind), "double_sided": kind == "plane"}))
+		var look := {"material": o.get("material"), "finish": o.get("finish"), "color": o.color, "size": Shapes.extent(kind), "double_sided": kind == "plane"}
+		var skin := _mottle(o); if skin.size(): look.variants = ["CLAY_MOTTLE"]
+		var m := ClayLook.auto_flat_material(flat) if flat != "" else ClayLook.look_material(SculptNode.pulled(rank, look), skin)
 		if rank > 0 and flat == "":
 			m.set_shader_parameter("pull", float(rank)); var up := Vector3.ZERO; var down := Vector3.ZERO
 			for s: Array in sides:

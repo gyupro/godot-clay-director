@@ -17,6 +17,8 @@ bash demo/cozy/run.sh words essentials                             what a motion
 - Sculpts (`s.sculpt`, trees, rocks, bushes) are plain, without wood grain, leaf or stone pattern, as CozyClay really draws them. `s.box`, `ball`, `rod` and `sheet` with a `material` keep it.
 - Smoke is lit by the lamps beside it and shows on dark ground. Shadows have hard edges in the toon look. Round things have no dark specks any more.
 
+**For an agent:** `mcp.py` gives tools that save, check, draw and answer with the picture in one step, with shorter words (`sketch.gd`, told in `guide.txt`). Set it up as section 11 of `AGENTS.md` says.
+
 Work in this order: `check` until the motions are clean, `draw` at a small size with many frames in one go, `sheet` beside the original, `film` at the end. A first picture takes 5 to 20 s to put up, each further one about 0.1 s small and 0.3 s at 720p.
 
 ## A complete film

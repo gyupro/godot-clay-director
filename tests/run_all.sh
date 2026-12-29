@@ -183,6 +183,9 @@ fi
 
 if [ "${1:-}" = "--no-gpu" ]; then echo; echo "(window tests skipped)"; echo "FAILS=$FAILS"; exit $((FAILS > 0)); fi
 
+step "the scene tools for agents"
+python tests/test_mcp.py 2>&1 | tail -12; res "${PIPESTATUS[0]}" "test_mcp"
+
 step "5 CLI stills"
 $CLAY stills --scene res://demo/demo.tscn --camera demo/camera.json --frames 0,48,95,130,205 --size 1280x720 --out "$T/stills" --json "$T/stills.json" > /dev/null 2> "$T/stills.log"; rc=$?
 $CLAY stills --scene res://demo/demo.tscn --camera demo/camera.json --frames 130 --size 1280x720 --out "$T/stills_alone" > /dev/null 2> "$T/stills_alone.log"; rc2=$?
