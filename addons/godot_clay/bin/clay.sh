@@ -8,6 +8,7 @@
 #   clay.sh motion --spec shot.json [--take FILE] [--out DIR]                           compile a motion spec: QA as JSON (headless); with --out also stills
 #   clay.sh rig build|bind|check|export --sheet hero.json [--out FILE]                  a character's bones, skin and moves (headless, no GPU)
 #   clay.sh stage  --scene shot.json [--do do.json] [--at 0,48] [--out still.png]       a CozyClay scene file: changed by commands, written back, drawn, reported
+#   clay.sh edit   --scene shot.json [--op FILE] [--session FILE] [--at F]              live scene editor window (or headless session operation with --op)
 #   clay.sh perform --capture cap.json --out DIR [--who a,b] [--shots 1,3] [--people FILE]   people filmed and measured (docs/acting.md): one take a person (headless)
 #
 # Options
@@ -35,6 +36,8 @@
 #                     bones to --out x.json | x.glb | x.tscn; bind: with the skin; export: with the moves; check: numbers of every move, no file
 #   stage:            --scene FILE  a CozyClay scenes document, a .cclayproject or {objects, stage, camera, files} (cli/stage_cli.gd)   --do FILE  commands: [{"do": "object.add", "args": {..}}, ..]
 #                     --save FILE   where the changed scene goes (default: back into --scene; none: nowhere)   --at F[,F..]  frames of --out (default 0)   --finish toon   (--size, --theme, --camera, --json as above)
+#   edit:             --scene FILE  open the persistent live scene editor window (addons/godot_clay/edit/live_editor.tscn); with --op FILE|status|undo|redo runs a headless session op
+#                     --session FILE  optional editor recovery/journal sidecar (default: <scene>.clay_edit.json)   (--at, --size, --theme, --finish, --json as above)
 #   perform:          --people FILE  what you know better of somebody: {"anna": {"height": 1.62, "seat": null, "skirt": true}}   (--json as above; exit code 2 with the reason in the report when nothing could be made)
 #   -- ARGS...        passed on to the project as they are (after Godot's `--`)
 # Output: the report (JSON) on stdout, Godot's own messages on stderr. Exit code 0 ok, 2 bad input, 3 a block is not usable, 124 the time limit was over.
@@ -67,14 +70,14 @@ no_report() {
   else echo "clay.sh $CMD: Godot wrote no report (exit code $rc), see its messages above. GODOT=$G must be a Godot 4 program" >&2; fi
   [ $rc = 0 ] && rc=2
 }
-usage() { sed -n '2,50p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,53p' "$0" | sed 's/^# \{0,1\}//'; }
 CMD="${1:-}"; [ $# -gt 0 ] && shift
 RIG=""; SHEET=""; if [ "$CMD" = rig ]; then RIG="${1:-}"; [ $# -gt 0 ] && shift; fi
-PROJECT="$HERE/../../.."; SCENE=""; CAMERA=""; FRAMES=""; OUT=""; SIZE=""; PREFIX=""; JSON=""; ANIM=""; FIRST=""; LAST=""; DRIVER=""; LOOK=""; THEME=""; BATCH=""; SPEC=""; TAKE=""; FIGURE=""; VIEW=""; REPAIR=""; CAPTURE=""; WHO=""; SHOTS=""; PEOPLE=""; DO=""; SAVE=""; AT=""; FINISH=""; EXTRA=()
+PROJECT="$HERE/../../.."; SCENE=""; CAMERA=""; FRAMES=""; OUT=""; SIZE=""; PREFIX=""; JSON=""; ANIM=""; FIRST=""; LAST=""; DRIVER=""; LOOK=""; THEME=""; BATCH=""; SPEC=""; TAKE=""; FIGURE=""; VIEW=""; REPAIR=""; CAPTURE=""; WHO=""; SHOTS=""; PEOPLE=""; DO=""; SAVE=""; AT=""; FINISH=""; OP=""; SESSION=""; EXTRA=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --project|--scene|--camera|--frames|--out|--size|--prefix|--json|--anim|--first|--last|--driver|--look|--theme|--batch|\
-    --spec|--take|--figure|--view|--repair|--sheet|--capture|--who|--shots|--people|--do|--save|--at|--finish)
+    --spec|--take|--figure|--view|--repair|--sheet|--capture|--who|--shots|--people|--do|--save|--at|--finish|--op|--session)
       [ $# -ge 2 ] && [ "${2#--}" = "$2" ] || { echo "clay.sh: $1 needs a value" >&2; exit 2; }
       o="${1#--}"; printf -v "${o^^}" '%s' "$2"; shift 2 ;;     # --scene x: SCENE=x
     --) shift; EXTRA=("$@"); break ;;
@@ -82,7 +85,7 @@ while [ $# -gt 0 ]; do
     *) echo "clay.sh: unknown option $1" >&2; exit 2 ;;
   esac
 done
-case "$CMD" in info|stills|tool|batch|motion|rig|stage|perform) ;; -h|--help|help|"") usage; exit 0 ;; *) echo "clay.sh: unknown command $CMD (info | stills | batch | tool | motion | rig | stage | perform)" >&2; exit 2 ;; esac
+case "$CMD" in info|stills|tool|batch|motion|rig|stage|edit|perform) ;; -h|--help|help|"") usage; exit 0 ;; *) echo "clay.sh: unknown command $CMD (info | stills | batch | tool | motion | rig | stage | edit | perform)" >&2; exit 2 ;; esac
 [ -d "$PROJECT" ] || { echo "clay.sh: no such project folder: $PROJECT" >&2; exit 2; }
 stay_folder "$PROJECT"; PROJECT="$REPLY"
 [ -f "$PROJECT/project.godot" ] || { echo "clay.sh: $PROJECT is not a Godot project (no project.godot)" >&2; exit 2; }
@@ -139,6 +142,28 @@ if [ "$CMD" = perform ]; then
   stay "$G" "$PROJECT" "${CLAY_LIMIT:-600}" numbers - res://addons/godot_clay/cli/perform_cli.gd "${A[@]}" "${EXTRA[@]}" >&2; rc=$?
   if [ -f "$REPORT" ]; then show "$REPORT"; else no_report; fi
   [ -z "$JSON" ] && rm -f "$REPORT"; exit $rc
+fi
+if [ "$CMD" = edit ]; then
+  [ -n "$SCENE" ] || { echo "clay.sh edit: --scene FILE is required" >&2; exit 2; }
+  case "$SCENE" in res://*|user://*) ;; *) [ -f "$SCENE" ] || { echo "clay.sh edit: no such file: $SCENE" >&2; exit 2; } ;; esac
+  abspath "$SCENE"; A=("edit_scene=$REPLY")
+  [ -n "$SESSION" ] && { abspath "$SESSION"; A+=("edit_session=$REPLY"); }
+  [ -n "$AT" ] && A+=("edit_at=$AT"); [ -n "$SIZE" ] && A+=("edit_size=$SIZE"); [ -n "$THEME" ] && A+=("edit_theme=$THEME"); [ -n "$FINISH" ] && A+=("edit_finish=$FINISH")
+  if [ -n "$OP" ]; then
+    abspath "${JSON:-${TMPDIR:-/tmp}/clay_edit_$$.json}"; REPORT="$REPLY"; gone "$REPORT"
+    if [ -f "$OP" ]; then abspath "$OP"; A+=("edit_op_file=$REPLY"); else A+=("edit_op=$OP"); fi
+    A+=("edit_json=$REPORT")
+    stay "$G" "$PROJECT" "${CLAY_LIMIT:-300}" numbers - res://addons/godot_clay/cli/edit_cli.gd "${A[@]}" "${EXTRA[@]}" >&2; rc=$?
+    if [ -f "$REPORT" ]; then show "$REPORT"; else no_report; fi
+    [ -z "$JSON" ] && rm -f "$REPORT"; exit $rc
+  fi
+  DRV=(); [ -n "$DRIVER" ] && DRV=(--rendering-driver "$DRIVER")
+  WRAP=(); [ -n "${CLAY_WRAP:-}" ] && read -r -a WRAP <<< "$CLAY_WRAP"
+  POS_W=(); [ "${CLAY_OFFSCREEN:-0}" = 1 ] && { POS_W=(--position -32000,-32000); A+=("edit_offscreen=1"); }
+  [ -n "$OUT" ] && { abspath "$OUT/x"; A+=("edit_out=${REPLY%/x}"); }
+  export GPU_LIMIT="${GPU_LIMIT:-${CLAY_LIMIT:-28800}}"
+  "${WRAP[@]}" timeout "${CLAY_LIMIT:-28800}" "$G" "${DRV[@]}" "${POS_W[@]}" --path "$PROJECT" res://addons/godot_clay/edit/live_editor.tscn -- "${A[@]}" "${EXTRA[@]}" >&2
+  exit $?
 fi
 if [ "$CMD" = stage ]; then
   [ -n "$SCENE" ] || { echo "clay.sh stage: --scene FILE is required" >&2; exit 2; }
