@@ -14,6 +14,7 @@ Every value is a pure function of the frame number, so a single still equals tha
 | A skeleton for a mesh, weights, IK, layers, another character's file | section 7: `clay.sh rig` |
 | A new scene or a short film written in one go, seen after every change | the tools of `demo/cozy/kit/mcp.py` (section 11): **the fastest way** |
 | Things, lamps, words, cut-outs, sculpts; a CozyClay scene file | section 10: commands (JSON), `clay.sh stage` |
+| The user wants to watch and change a scene by hand while you work on its file | `clay.sh edit --scene s.json`: a window that shows every change of the file, selects, drags, undoes and keeps notes; without a window `--op notes.json` with `{"op": "notes"}` reads the marks |
 | Shot list, cut list (OTIO), USD camera, prompts for a video AI | docs/reference.md "샷과 내보내기": GDScript calls, no command |
 
 `docs/reference.md` (Korean) is the full reference. This file is the working loop, the recipes and the traps.

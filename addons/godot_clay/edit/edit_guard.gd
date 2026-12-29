@@ -15,6 +15,7 @@ const COLOR_WORDS := {
 	"white": "#f0f2f4", "하얀": "#f0f2f4", "흰색": "#f0f2f4",
 	"black": "#22252a", "검은": "#22252a", "검정": "#22252a",
 }
+const METRES := {"m": 1.0, "meter": 1.0, "meters": 1.0, "metre": 1.0, "metres": 1.0, "미터": 1.0, "cm": 0.01, "센티": 0.01, "mm": 0.001}
 
 
 static func queue_prompt(session: RefCounted, prompt: String) -> Dictionary:
@@ -176,59 +177,99 @@ static func resolve_intent(s: Dictionary, tid: String, tkind: String, prompt: St
 	var cur := _extract_target(s, tid, tkind)
 	if cur.is_empty(): return {"error": "target '%s' not found" % tid}
 	var low := prompt.to_lower().strip_edges()
-	var num_m := RegEx.create_from_string("(-?\\d+(?:\\.\\d+)?)").search(low)
-	var val := float(num_m.get_string(1)) if num_m != null else NAN
-	var patch := {}
+	var other := _find_referenced_other(s, tid, low)
+	var hex := RegEx.create_from_string("#[0-9a-f]{6}").search(low)
+	var color := hex.get_string() if hex != null else ""
+	if color == "":
+		for word: String in COLOR_WORDS:
+			if _says(low, [word]): color = COLOR_WORDS[word]; break
+	var said := _number(low, other, color if hex != null else "")
+	var bigger := _says(low, ["bigger", "larger", "크게", "키워"])
+	if bigger or _says(low, ["smaller", "작게", "줄여"]): return _resize(cur, tid, tkind, bigger, said, color)
+	# "turn it red" is about its colour, "turn it 30" and "rotate it" are about its yaw
+	if _says(low, ["rotate", "돌려", "회전"]) or _says(low, ["turn"]) and (color == "" or not said.is_empty()):
+		var yaw := float(cur.get("rot", 0.0)) + float(said.get("value", 45.0))
+		return _change(tid, tkind, {"rot": yaw})
 
-	if "bigger" in low or "larger" in low or "더 크게" in low or "크게" in low or "키워" in low:
-		var f := val if (not is_nan(val) and val > 0.1 and val <= 10.0) else 1.35
-		if tkind == "character":
-			var nb := clampf(float(cur.get("body", 1.0)) * f, 0.2, 5.0)
-			return {"commands": [{"do": "character.transform", "args": {"id": tid, "body": nb, "scale": nb}}]}
-		patch = {"scaleX": float(cur.get("scaleX", 1.0)) * f, "scaleY": float(cur.get("scaleY", 1.0)) * f, "scaleZ": float(cur.get("scaleZ", 1.0)) * f}
-	elif "smaller" in low or "더 작게" in low or "작게" in low or "줄여" in low:
-		var f2 := val if (not is_nan(val) and val > 0.05 and val < 1.0) else 0.72
-		if tkind == "character":
-			var nb2 := clampf(float(cur.get("body", 1.0)) * f2, 0.2, 5.0)
-			return {"commands": [{"do": "character.transform", "args": {"id": tid, "body": nb2, "scale": nb2}}]}
-		patch = {"scaleX": float(cur.get("scaleX", 1.0)) * f2, "scaleY": float(cur.get("scaleY", 1.0)) * f2, "scaleZ": float(cur.get("scaleZ", 1.0)) * f2}
-	elif "turn" in low or "rotate" in low or "돌려" in low or "회전" in low:
-		var nr := float(cur.get("rot", 0.0)) + (val if not is_nan(val) else 45.0)
-		return {"commands": [{"do": "character.transform" if tkind == "character" else "object.update",
-			"args": {"id": tid, "rot": nr} if tkind == "character" else {"id": tid, "patch": {"rot": nr}}}]}
-	else:
-		var ref_obj := _find_referenced_other(s, tid, low)
-		if not ref_obj.is_empty() and tkind == "object":
-			if "on " in low or "onto " in low or "위로" in low or "위에" in low:
-				return {"commands": [{"do": "objects.arrange", "args": {"ops": [{"op": "update", "id": tid, "position": {"onObject": str(ref_obj.id)}}]}}]}
-			var side := "left" if ("left" in low or "왼쪽" in low) else ("front" if ("front" in low or "앞" in low) else "right")
-			if "behind" in low or "back" in low or "뒤" in low: side = "behind"
-			var gap := val if (not is_nan(val) and val >= 0.0 and val <= 20.0) else 0.25
-			var pos := {"relativeTo": str(ref_obj.id), "basis": "world", "side": side, "gapM": gap, "support": "floor"}
+	if not other.is_empty() and tkind == "object":
+		var side := ""
+		for row: Array in [["left", ["left", "왼쪽"]], ["front", ["front", "앞에", "앞으로"]], ["behind", ["behind", "back", "뒤에", "뒤로"]],
+				["right", ["right", "오른쪽"]]]:
+			if _says(low, row[1]): side = row[0]; break
+		if side == "" and _says(low, ["on", "onto", "위로", "위에"]):
+			return {"commands": [{"do": "objects.arrange", "args": {"ops": [{"op": "update", "id": tid, "position": {"onObject": str(other.id)}}]}}]}
+		if side == "" and _says(low, ["beside", "next", "near", "by", "옆"]): side = "right"
+		if side != "":
+			var gap := clampf(absf(_metres(said, 0.25)), 0.0, 20.0)
+			var pos := {"relativeTo": str(other.id), "basis": "world", "side": side, "gapM": gap, "support": "floor"}
 			return {"commands": [{"do": "objects.arrange", "args": {"ops": [{"op": "update", "id": tid, "position": pos}]}}]}
-		var step := val if not is_nan(val) else 1.0
-		if "left" in low or "왼쪽" in low: patch["x"] = float(cur.get("x", 0.0)) - absf(step)
-		elif "right" in low or "오른쪽" in low: patch["x"] = float(cur.get("x", 0.0)) + absf(step)
-		elif "up" in low or "위로" in low: patch["y"] = maxf(0.0, float(cur.get("y", 0.0)) + absf(step))
-		elif "down" in low or "아래" in low or "바닥" in low: patch["y"] = 0.0 if ("floor" in low or "바닥" in low) else maxf(0.0, float(cur.get("y", 0.0)) - absf(step))
-		elif "forward" in low or "앞으로" in low: patch["z"] = float(cur.get("z", 0.0)) + absf(step)
-		elif "back" in low or "뒤로" in low: patch["z"] = float(cur.get("z", 0.0)) - absf(step)
-
-	var hex_m := RegEx.create_from_string("(#[0-9a-f]{6})").search(low)
-	if hex_m != null and tkind == "object": patch["color"] = hex_m.get_string(1)
-	elif tkind == "object":
-		for cw: String in COLOR_WORDS:
-			if cw in low: patch["color"] = COLOR_WORDS[cw]; break
+	var patch := {}; var step := absf(_metres(said, 1.0))
+	if _says(low, ["left", "왼쪽"]): patch["x"] = float(cur.get("x", 0.0)) - step
+	elif _says(low, ["right", "오른쪽"]): patch["x"] = float(cur.get("x", 0.0)) + step
+	elif _says(low, ["up", "위로"]): patch["y"] = maxf(0.0, float(cur.get("y", 0.0)) + step)
+	elif _says(low, ["down", "아래", "바닥"]): patch["y"] = 0.0 if _says(low, ["floor", "바닥"]) else maxf(0.0, float(cur.get("y", 0.0)) - step)
+	elif _says(low, ["forward", "앞으로"]): patch["z"] = float(cur.get("z", 0.0)) + step
+	elif _says(low, ["back", "뒤로"]): patch["z"] = float(cur.get("z", 0.0)) - step
+	if color != "" and tkind == "object": patch["color"] = color
 	if patch.is_empty(): return {"error": "could not resolve prompt locally; queue it or supply target-scoped stage commands"}
+	return _change(tid, tkind, patch)
+
+
+static func _change(tid: String, tkind: String, patch: Dictionary) -> Dictionary:
 	if tkind == "character": return {"commands": [{"do": "character.transform", "args": patch.merged({"id": tid}, true)}]}
 	return {"commands": [{"do": "object.update", "args": {"id": tid, "patch": patch}}]}
 
 
+static func _resize(cur: Dictionary, tid: String, tkind: String, bigger: bool, said: Dictionary, color: String) -> Dictionary:
+	var f := 1.35 if bigger else 0.72
+	if not said.is_empty():
+		var v := absf(float(said.value)); var unit := str(said.unit)
+		if METRES.has(unit): return {"error": "a size in metres is not understood here; say how many times, as in '2x bigger', or '20% bigger'"}
+		if unit == "%": f = 1.0 + v / 100.0 if bigger else 1.0 - v / 100.0
+		elif bigger: f = v
+		else: f = v if v < 1.0 else 1.0 / v
+		if f < 0.05 or f > 10.0 or bigger != (f > 1.0): return {"error": "%s%s does not make it %s" % [said.value, unit, "bigger" if bigger else "smaller"]}
+	if tkind == "character":
+		var body := clampf(float(cur.get("body", 1.0)) * f, 0.2, 5.0)
+		return _change(tid, tkind, {"body": body, "scale": body})
+	var patch := {}
+	for k: String in ["scaleX", "scaleY", "scaleZ"]: patch[k] = float(cur.get(k, 1.0)) * f
+	if color != "": patch["color"] = color
+	return _change(tid, tkind, patch)
+
+
+## Whole words, so that "brighter" is not "right" and "outdoor" is not "door". Korean puts its endings on the word, so there a part is enough.
+static func _says(low: String, words: Array) -> bool:
+	for word: String in words:
+		if word == "": continue
+		var at := low.find(word)
+		while at >= 0:
+			var end := at + word.length()
+			if not (_latin(word[0]) and at > 0 and _latin(low[at - 1])) and not (_latin(word[-1]) and end < low.length() and _latin(low[end])): return true
+			at = low.find(word, at + 1)
+	return false
+
+
+static func _latin(c: String) -> bool: return c == "_" or c >= "a" and c <= "z" or c >= "0" and c <= "9"
+
+
+## The number of a request and the word after it, {value, unit}; {} without one. Digits of a colour or of another thing's name are none.
+static func _number(low: String, other: Dictionary, hex: String) -> Dictionary:
+	var text := low.replace(hex, " ") if hex != "" else low
+	for k: String in ["id", "name"]:
+		var called := str(other.get(k, "")).to_lower()
+		if called != "": text = text.replace(called, " ")
+	var m := RegEx.create_from_string("(?<![a-z0-9_])(-?\\d+(?:\\.\\d+)?)\\s*(%|[a-z]+|미터|센티)?").search(text)
+	return {} if m == null else {"value": float(m.get_string(1)), "unit": m.get_string(2)}
+
+
+static func _metres(said: Dictionary, otherwise: float) -> float:
+	return otherwise if said.is_empty() else float(said.value) * float(METRES.get(str(said.unit), 1.0))
+
+
 static func _find_referenced_other(s: Dictionary, tid: String, low: String) -> Dictionary:
 	for o: Dictionary in s.get("objects", []):
-		if str(o.id) == tid: continue
-		var oid := str(o.id).to_lower(); var oname := str(o.get("name", "")).to_lower()
-		if (oid != "" and oid in low) or (oname != "" and oname in low): return o
+		if str(o.id) != tid and _says(low, [str(o.id).to_lower(), str(o.get("name", "")).to_lower()]): return o
 	return {}
 
 

@@ -88,6 +88,29 @@ func _init() -> void:
 	chk(JSON.parse_string(FileAccess.get_file_as_string(scene_file)) == external, "external scene remains intact")
 	chk(absf(float(s2.find_target("crate").record.x) - 1.25) < 1e-3, "failed save reloads actual external scene")
 
+	# What somebody else wrote after an edit stays when the edit is undone and made again.
+	s2.select("crate"); s2.transform_selected("move", {"x": 4.0})
+	s2.select("hero"); s2.transform_selected("move", {"x": -3.0})
+	external = JSON.parse_string(FileAccess.get_file_as_string(scene_file))
+	external.objects.append({"id": "lamp", "name": "Lamp", "renderer": "cube", "x": 7.0, "y": 0.0, "z": 0.0})
+	external.objects[0].color = "#4a7bd9"; external.stage.characters[0].name = "Renamed"
+	writer = FileAccess.open(scene_file, FileAccess.WRITE); writer.store_string(JSON.stringify(external)); writer.close()
+	s2.poll_external()
+	var back1 := s2.undo(); var hero: Dictionary = s2.find_target("hero").record
+	chk(bool(back1.ok) and float(hero.x) == -1.8 and hero.name == "Renamed", "undo of a person keeps their new name")
+	var back2 := s2.undo(); var crate: Dictionary = s2.find_target("crate").record
+	chk(bool(back2.ok) and float(crate.x) == 1.25 and crate.color == "#4a7bd9", "undo of a thing keeps its new colour")
+	chk(not s2.find_target("lamp").is_empty(), "undo keeps a thing added outside")
+	var again := s2.redo()
+	chk(bool(again.ok) and float(s2.find_target("crate").record.x) == 4.0 and not s2.find_target("lamp").is_empty(), "redo keeps it too")
+	external = JSON.parse_string(FileAccess.get_file_as_string(scene_file)); external.objects[0].x = 9.0
+	writer = FileAccess.open(scene_file, FileAccess.WRITE); writer.store_string(JSON.stringify(external)); writer.close(); s2.poll_external()
+	var late := s2.undo()
+	chk(late.get("code") == "CHANGED_ELSEWHERE" and float(s2.find_target("crate").record.x) == 9.0, "undo does not take back somebody else's move")
+	writer = FileAccess.open(scene_file, FileAccess.WRITE); writer.store_string("{broken"); writer.close()
+	var steps := s2.undo_stack.size(); var broken := s2.undo()
+	chk(broken.get("code") == "SCENE_UNREADABLE" and s2.undo_stack.size() == steps, "a half-written file loses no undo step")
+
 	DirAccess.remove_absolute(scene_file)
 	if FileAccess.file_exists(scene_file + ".bak"):
 		DirAccess.remove_absolute(scene_file + ".bak")

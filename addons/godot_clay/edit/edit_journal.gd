@@ -14,17 +14,19 @@ static func default_path(scene_path: String) -> String:
 
 ## Write only the semantic record changes back into the raw file, preserving
 ## unrelated rows, fields (including unknown ones), stage metadata and ordering.
-static func _delta(raw: Dictionary, before: Dictionary, after: Dictionary) -> Dictionary:
+## careful: a field that no longer holds what `before` says was changed by somebody else since, and stays.
+static func _delta(raw: Dictionary, before: Dictionary, after: Dictionary, careful := false) -> Dictionary:
 	var out := raw.duplicate(true)
 	for key: Variant in before:
-		if not after.has(key): out.erase(key)
+		if not after.has(key) and (not careful or Rec.same(raw.get(key), before[key])): out.erase(key)
 	for key: Variant in after:
-		if not before.has(key) or not Rec.same(before[key], after[key]):
-			out[key] = after[key]
+		if before.has(key) and Rec.same(before[key], after[key]): continue
+		if careful and not (Rec.same(raw.get(key), before[key]) if before.has(key) else not raw.has(key)): continue
+		out[key] = after[key]
 	return out
 
 
-static func _objects(raw: Array, before: Array, after: Array) -> Array:
+static func _objects(raw: Array, before: Array, after: Array, careful := false) -> Array:
 	var old := Rec.by_id(before); var now := Rec.by_id(after); var seen := {}
 	var rows: Array = []
 	for row: Variant in raw:
@@ -33,10 +35,55 @@ static func _objects(raw: Array, before: Array, after: Array) -> Array:
 		var id: Variant = row.id
 		if seen.has(id): rows.append(row); continue
 		seen[id] = true
-		if now.has(id): rows.append(_delta(row, old[id], now[id]))
+		if now.has(id): rows.append(_delta(row, old[id], now[id], careful))
 	for row: Dictionary in after:
-		if not seen.has(row.id): rows.append(row)
+		if not seen.has(row.id) and not old.has(row.id): rows.append(row)     # one that was taken out of the file meanwhile stays out
 	return rows
+
+
+## What an edit changed, {from, to}, each {objects, characters, stage}: only the rows and the stage fields that differ. {} when nothing does.
+static func changes(before: Dictionary, after: Dictionary) -> Dictionary:
+	var from := {"objects": [], "characters": [], "stage": {}}; var to := {"objects": [], "characters": [], "stage": {}}
+	for part: String in ["objects", "characters"]:
+		var old := Rec.by_id(before.get(part, [])); var now := Rec.by_id(after.get(part, []))
+		for id: String in old:
+			if now.has(id) and Rec.same(old[id], now[id]): continue
+			from[part].append(old[id])
+			if now.has(id): to[part].append(now[id])
+		for id: String in now:
+			if not old.has(id): to[part].append(now[id])
+	var was: Dictionary = before.get("stage", {}); var is_now: Dictionary = after.get("stage", {})
+	for key: Variant in was.keys() + is_now.keys():
+		if str(key) == "characters" or Rec.same(was.get(key), is_now.get(key)): continue
+		if was.has(key): from.stage[key] = was[key]
+		if is_now.has(key): to.stage[key] = is_now[key]
+	var none: bool = [from, to].all(func(d: Dictionary) -> bool: return d.objects.is_empty() and d.characters.is_empty() and d.stage.is_empty())
+	return {} if none else {"from": from, "to": to}.duplicate(true)
+
+
+## The file as it is now with one edit taken back (from: its `to`, to: its `from`) or made again: {text, changed} or {error}. What others wrote since stays.
+static func replay(text: String, path: String, scene_name: String, from: Dictionary, to: Dictionary) -> Dictionary:
+	var disk := SceneFile.of_text(text, path, scene_name)
+	if disk.has("error"): return {"error": str(disk.error)}
+	var record: Dictionary = disk.record; var was := record.duplicate(true)
+	record.objects = _objects(record.objects, from.objects, to.objects, true)
+	if record.get("stage") is Dictionary:
+		var stage := _delta(record.stage, from.stage, to.stage, true)
+		if stage.get("characters") is Array: stage.characters = _objects(stage.characters, from.characters, to.characters, true)
+		record.stage = stage
+	return {"text": Rec.json(disk.root), "changed": not Rec.same(was, record)}
+
+
+## The file is there whole or not at all, never half written.
+static func replace_file(path: String, text: String) -> String:
+	var tmp := "%s.tmp_%d" % [path, OS.get_process_id()]
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	if f == null: return "cannot write temporary scene"
+	f.store_string(text); f.close()
+	if DirAccess.rename_absolute(tmp, path) != OK:
+		DirAccess.remove_absolute(tmp)
+		return "cannot atomically replace scene"
+	return ""
 
 
 ## Atomically writes edited scene records, creating an original .bak once.
@@ -59,13 +106,8 @@ static func autosave_scene(scene_path: String, opened: Dictionary, make_backup: 
 		var bf := FileAccess.open(scene_path + ".bak", FileAccess.WRITE)
 		if bf == null: return "cannot create original backup"
 		bf.store_string(original); bf.close()
-	var tmp := "%s.tmp_%d" % [scene_path, OS.get_process_id()]
-	var f := FileAccess.open(tmp, FileAccess.WRITE)
-	if f == null: return "cannot write temporary scene"
-	f.store_string(Rec.json(disk.root)); f.close()
-	if DirAccess.rename_absolute(tmp, scene_path) != OK:
-		DirAccess.remove_absolute(tmp)
-		return "cannot atomically replace scene"
+	var failed := replace_file(scene_path, Rec.json(disk.root))
+	if failed != "": return failed
 	opened.root = disk.root; opened.record = record
 	return ""
 

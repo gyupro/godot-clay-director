@@ -1062,7 +1062,7 @@ bash tests/parity.sh             # CozyClay 대조만
 - CozyClay의 카메라 기능 중 카메라 블록으로 옮긴 것은 무브 보간·팔로우·레일·속도 곡선·무브 분류입니다.
 - 툴 화면은 한국어입니다.
 - MCP 서버는 없습니다. 에이전트는 `clay.sh` 를 씁니다.
-- 상시 장면 편집 창(`bash addons/godot_clay/bin/clay.sh edit --scene shot.json`)은 파일이 바뀔 때마다 장면을 바로 다시 읽고, 클릭 선택·이동(`W`)·회전(`E`)·크기(`R`)·오류 부위 표시(`M`, 프레임·관절·시점·대상 ID 기록)·선택 대상 고정 요청·자동 저장·실행 취소(`Ctrl+Z`/`Ctrl+Y`) 및 재시작 복구(`<scene>.clay_edit.json`)를 지원합니다. 창 없이 세션 작업만 실행할 때는 `--op status|undo|redo|<op.json>` 을 씁니다.
+- 상시 장면 편집 창(`bash addons/godot_clay/bin/clay.sh edit --scene shot.json`)은 파일이 바뀔 때마다 장면을 바로 다시 읽고, 클릭 선택·이동(`W`)·회전(`E`)·크기(`R`)·오류 부위 표시(`M`, 프레임·관절·시점·대상 ID 기록)·선택 대상 고정 요청·자동 저장·실행 취소(`Ctrl+Z`/`Ctrl+Y`) 및 재시작 복구(`<scene>.clay_edit.json`)를 지원합니다. 실행 취소는 그 편집만 되돌리고, 그 뒤에 다른 프로그램이 파일에 쓴 것은 남깁니다. 글 요청은 정해진 말(크기, 이동, 회전, 색, 옆에 놓기)만 알아듣고 모르는 말은 거절합니다. 창 없이 세션 작업만 실행할 때는 `--op status|undo|redo|<op.json>` 을 씁니다.
 - Windows + Git Bash, Direct3D 12에서만 확인했습니다. Linux와 Vulkan은 확인하지 못했습니다.
 
 ## 라이선스와 출처

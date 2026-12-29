@@ -130,6 +130,7 @@ static func _posed_joints(c_rec: Dictionary, frame: int, xf: Transform3D, s: flo
 		return {}
 	var rigs: GDScript = load("res://addons/godot_clay/motion3/rigs/index.gd")
 	var takes: GDScript = load("res://addons/godot_clay/motion3/take.gd")
+	if not takes.is_take(tk): return {}
 	var sk: Variant = rigs.skeleton_for(str(tk.rig))
 	if sk == null: return {}
 	var pose: Variant = takes.pose(tk, sk, clampi(frame, 0, int(tk.frameCount) - 1))

@@ -136,15 +136,15 @@ func _set_mode(m: String) -> void: session.tool_mode = m; session.save_journal()
 
 
 func _do_undo() -> void:
-	var r := session.undo()
-	(ui.lbl_saved as Label).text = "Undid %s" % str(r.get("label", "")) if bool(r.get("ok", false)) else str(r.get("error", ""))
-	_reload_stage(false)
+	var r := session.undo(); _reload_stage(false)
+	if bool(r.get("ok", false)): (ui.lbl_saved as Label).text = "Undid %s" % str(r.get("label", ""))
+	else: (ui.lbl_error as Label).text = str(r.get("error", ""))
 
 
 func _do_redo() -> void:
-	var r := session.redo()
-	(ui.lbl_saved as Label).text = "Redid %s" % str(r.get("label", "")) if bool(r.get("ok", false)) else str(r.get("error", ""))
-	_reload_stage(false)
+	var r := session.redo(); _reload_stage(false)
+	if bool(r.get("ok", false)): (ui.lbl_saved as Label).text = "Redid %s" % str(r.get("label", ""))
+	else: (ui.lbl_error as Label).text = str(r.get("error", ""))
 
 
 func _on_prompt_submitted(text: String) -> void:
@@ -254,7 +254,7 @@ func _on_left_drag(uv: Vector2) -> void:
 		var sy := float(drag_start_rec.get("scaleY", 1.0)) * r
 		var sz := float(drag_start_rec.get("scaleZ", 1.0)) * r
 		session.transform_selected("resize", {"scaleX": sx, "scaleY": sy, "scaleZ": sz, "scale": float(drag_start_rec.get("body", 1.0)) * r}, false)
-	_reload_stage(false)
+	_apply_frame(session.frame); _refresh_labels()     # only placed anew: building the whole stage for every step of the mouse is slow
 
 
 func _on_left_release(uv: Vector2) -> void:
@@ -270,4 +270,6 @@ func _on_left_release(uv: Vector2) -> void:
 	if gizmo_drag:
 		gizmo_drag = false; var r := session.end_drag()
 		if bool(r.get("saved", false)): (ui.lbl_saved as Label).text = "Auto-saved (%d undo)" % int(r.get("undo_count", 0))
-		_refresh_labels()
+		if bool(r.get("saved", false)) or r.has("error"): _reload_stage(false)
+		else: _refresh_labels()
+		if r.has("error"): (ui.lbl_error as Label).text = "Not saved: %s" % str(r.error)

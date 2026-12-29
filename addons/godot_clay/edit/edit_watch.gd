@@ -151,6 +151,13 @@ static func _build_characters(root: Node3D, characters: Array) -> Dictionary:
 		fig.set_meta("clay_kind", "character")
 		fig.position = Vector3(float(c.get("x", 0.0)), float(c.get("y", 0.0)), float(c.get("z", 0.0)))
 		fig.rotation.y = deg_to_rad(float(c.get("rot", c.get("yaw", 0.0))))
+		fig.set_meta("clay_size", maxf(size, 0.1))
+		var take: Variant = c.get("take")
+		if take is Dictionary and fig.get_child_count() > 0:
+			var player: RefCounted = (load("res://addons/godot_clay/motion3/player.gd") as GDScript).new()
+			player.keep_place = true
+			if player.setup(take, fig) == "": fig.set_meta("clay_player", player)
+			else: push_warning("edit: %s stands still: %s" % [cid, player.error])
 		root.add_child(fig)
 		out[cid] = fig
 	return out
@@ -170,5 +177,7 @@ static func place_frame(built: Dictionary, p_opened: Dictionary, frame: int) -> 
 		if c is Dictionary and char_nodes.has(str(c.get("id", ""))):
 			var fig: Node3D = char_nodes[str(c.id)]
 			fig.visible = not bool(c.get("hidden", false))
+			fig.scale = Vector3.ONE * maxf(float(c.get("body", c.get("scale", 1.0))), 0.1) / float(fig.get_meta("clay_size", 1.0))
+			if fig.has_meta("clay_player"): fig.get_meta("clay_player").apply(frame)
 			fig.position = Vector3(float(c.get("x", 0.0)), float(c.get("y", 0.0)), float(c.get("z", 0.0)))
 			fig.rotation = Vector3(deg_to_rad(float(c.get("rotX", 0.0))), deg_to_rad(float(c.get("rot", c.get("yaw", 0.0)))), deg_to_rad(float(c.get("rotZ", 0.0))))

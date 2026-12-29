@@ -24,6 +24,7 @@ var pending_request := {}
 var last_receipt := {}
 var _drag_before_text := ""
 var _drag_label := ""
+var _drag_before_scene := {}
 
 
 func open(scene_path: String, p_session_path: String = "", scene_name: String = "") -> Dictionary:
@@ -71,25 +72,31 @@ func pick_at(uv: Vector2, cam: Dictionary) -> Dictionary:
 	return {"ok": true, "hit": true, "selected_id": selected_id, "selected_kind": selected_kind, "pick": hit}
 
 
-func push_undo(label: String, before_text: String = "") -> void:
-	var snap := before_text if before_text != "" else FileAccess.get_file_as_string(watcher.scene_path)
-	if snap == "" or (not undo_stack.is_empty() and str(undo_stack[-1].get("text", "")) == snap): return
-	undo_stack.append({"label": label, "text": snap, "selected_id": selected_id, "frame": frame})
+## before_text: the file before the edit; the edit itself has been saved already.
+func push_undo(label: String, before_text: String) -> void:
+	var before := SceneFile.of_text(before_text, watcher.scene_path, watcher.scene_name)
+	if before.has("error"): return
+	var change := Journal.changes(before.scene, scene())
+	if change.is_empty(): return
+	undo_stack.append({"label": label, "from": change.from, "to": change.to, "selected_id": selected_id, "frame": frame})
 	if undo_stack.size() > MAX_UNDO: undo_stack.pop_front()
 	redo_stack.clear()
 
 
 func begin_drag(label: String) -> void:
 	_drag_before_text = FileAccess.get_file_as_string(watcher.scene_path); _drag_label = label
+	_drag_before_scene = scene().duplicate(true)
 
 
+## A click that moved nothing writes nothing.
 func end_drag() -> Dictionary:
 	if _drag_before_text == "": return {"ok": true, "saved": false}
-	var before := _drag_before_text; var lbl := _drag_label; _drag_before_text = ""; _drag_label = ""
+	var before := _drag_before_text; var lbl := _drag_label; var was := _drag_before_scene
+	_drag_before_text = ""; _drag_label = ""; _drag_before_scene = {}
+	if Journal.changes(was, scene()).is_empty(): return {"ok": true, "saved": false}
 	var saved_err := autosave()
-	if saved_err != "": watcher.poll(true); _validate_selection(); return {"ok": false, "error": saved_err}
-	if FileAccess.get_file_as_string(watcher.scene_path) != before: push_undo(lbl, before)
-	save_journal()
+	if saved_err != "": watcher.poll(true); _validate_selection(); return {"ok": false, "saved": false, "error": saved_err}
+	push_undo(lbl, before); save_journal()
 	return {"ok": true, "saved": true, "revision": watcher.revision, "undo_count": undo_stack.size()}
 
 
@@ -156,28 +163,27 @@ func _apply_transform_in_memory(id: String, kind: String, mode: String, vals: Di
 
 func undo() -> Dictionary:
 	if undo_stack.is_empty(): return {"ok": false, "code": "NOTHING_TO_UNDO", "error": "undo history is empty"}
-	var cur := FileAccess.get_file_as_string(watcher.scene_path); var entry: Dictionary = undo_stack.pop_back()
-	redo_stack.append({"label": entry.get("label", "edit"), "text": cur, "selected_id": selected_id, "frame": frame})
-	return _restore_snapshot(entry, "undo")
+	return _replay(undo_stack, redo_stack, "to", "from", "undo")
 
 
 func redo() -> Dictionary:
 	if redo_stack.is_empty(): return {"ok": false, "code": "NOTHING_TO_REDO", "error": "redo history is empty"}
-	var cur := FileAccess.get_file_as_string(watcher.scene_path); var entry: Dictionary = redo_stack.pop_back()
-	undo_stack.append({"label": entry.get("label", "edit"), "text": cur, "selected_id": selected_id, "frame": frame})
-	return _restore_snapshot(entry, "redo")
+	return _replay(redo_stack, undo_stack, "from", "to", "redo")
 
 
-func _restore_snapshot(entry: Dictionary, action: String) -> Dictionary:
-	var text := str(entry.get("text", ""))
-	var parsed := SceneFile.of_text(text, watcher.scene_path, watcher.scene_name)
-	if parsed.has("error"): return {"ok": false, "code": "CORRUPT_SNAPSHOT", "error": str(parsed.error)}
-	var f := FileAccess.open(watcher.scene_path, FileAccess.WRITE)
-	if f == null: return {"ok": false, "code": "SAVE_FAILED", "error": "cannot write %s" % watcher.scene_path}
-	f.store_string(text); f.close()
-	watcher.opened = parsed; watcher.note_saved()
+## One edit taken back or made again in the file as it is now, so that what an AI or a person wrote into it meanwhile stays.
+func _replay(source: Array, target: Array, from: String, to: String, action: String) -> Dictionary:
+	var entry: Dictionary = source[-1]; var label := str(entry.get("label", "edit"))
+	var done := Journal.replay(FileAccess.get_file_as_string(watcher.scene_path), watcher.scene_path, watcher.scene_name, entry[from], entry[to])
+	if done.has("error"): return {"ok": false, "code": "SCENE_UNREADABLE", "error": "cannot %s now: %s" % [action, done.error]}
+	if not done.changed:
+		source.pop_back(); save_journal()
+		return {"ok": false, "code": "CHANGED_ELSEWHERE", "error": "cannot %s %s: the file was changed there since; that step is dropped" % [action, label]}
+	var failed := Journal.replace_file(watcher.scene_path, done.text)
+	if failed != "": return {"ok": false, "code": "SAVE_FAILED", "error": failed}
+	target.append(source.pop_back()); watcher.poll(true)
 	selected_id = str(entry.get("selected_id", selected_id)); _validate_selection(); save_journal()
-	return {"ok": true, "action": action, "label": str(entry.get("label", "")), "selected_id": selected_id,
+	return {"ok": true, "action": action, "label": label, "selected_id": selected_id,
 		"revision": watcher.revision, "undo_count": undo_stack.size(), "redo_count": redo_stack.size()}
 
 
@@ -193,11 +199,16 @@ func _recover_journal() -> void:
 	if j.is_empty(): return
 	selected_id = str(j.get("selected_id", "")); selected_kind = str(j.get("selected_kind", ""))
 	tool_mode = str(j.get("tool_mode", "move")); frame = maxi(0, int(j.get("frame", 0)))
-	undo_stack = (j.get("undo_stack") as Array).duplicate(true) if j.get("undo_stack") is Array else []
-	redo_stack = (j.get("redo_stack") as Array).duplicate(true) if j.get("redo_stack") is Array else []
+	undo_stack = _steps(j.get("undo_stack"))
+	redo_stack = _steps(j.get("redo_stack"))
 	annotations = (j.get("annotations") as Array).duplicate(true) if j.get("annotations") is Array else []
 	pending_request = (j.get("pending_request") as Dictionary).duplicate(true) if j.get("pending_request") is Dictionary else {}
 	last_receipt = (j.get("last_receipt") as Dictionary).duplicate(true) if j.get("last_receipt") is Dictionary else {}
+
+
+static func _steps(v: Variant) -> Array:
+	if not v is Array: return []
+	return (v as Array).filter(func(e: Variant) -> bool: return e is Dictionary and e.get("from") is Dictionary and e.get("to") is Dictionary).duplicate(true)
 
 
 func poll_external() -> Dictionary:
