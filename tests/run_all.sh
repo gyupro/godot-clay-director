@@ -46,6 +46,10 @@ timeout 120 "$GODOT" --headless --path . -s res://tests/test_swing.gd 2>&1 | gre
 timeout 120 "$GODOT" --headless --path . -s res://tests/test_detail.gd 2>&1 | grep -a "^\[detail\]\|SCRIPT ERROR\|Parse Error"; res "${PIPESTATUS[0]}" "test_detail"
 timeout 120 "$GODOT" --headless --path . -s res://tests/test_opens.gd 2>&1 | grep -a "^\[opens\]\|Parse Error"; res "${PIPESTATUS[0]}" "test_opens"
 timeout 120 "$GODOT" --headless --path . -s res://tests/test_stay.gd 2>&1 | grep -a "^stay:\|^FAIL\|Parse Error"; res "${PIPESTATUS[0]}" "test_stay"
+for et in test_edit_watch test_edit_session test_edit_guard test_edit_notes test_edit_live test_edit_input; do
+  timeout 60 "$GODOT" --headless --path . -s "res://tests/edit/$et.gd" > "$T/$et.log" 2>&1
+  rc=$?; [ $rc = 0 ] && grep -aq "DONE checks=.* fails=0\|PASS test_edit_notes" "$T/$et.log" && ! grep -aq "FAIL\|SCRIPT ERROR\|Parse Error" "$T/$et.log"; res $? "$et"
+done
 
 step "2b look: values against CozyClay"
 export COZYCLAY="${COZYCLAY:-$(npm root -g 2>/dev/null)/cozyclay}"
